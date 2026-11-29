@@ -102,6 +102,7 @@ section>h2{font-size:19px;letter-spacing:.08em;font-weight:500;color:var(--silve
 #spot .sp-match{text-align:center;color:var(--silver);font:500 16px Oswald,sans-serif;letter-spacing:.08em}
 #spot .sp-live-detail{text-align:center;color:var(--silver);font-size:14px;margin-top:5px}
 #spot .sp-live-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#spot .sp-game-stats{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}#spot .sp-game-stats>h3{font:500 18px Oswald,sans-serif;letter-spacing:.1em;color:var(--silver2);margin-bottom:8px}
 #spot .sp-live-team{background:#0e0e11;border:1px solid var(--edge);border-radius:6px;padding:10px 12px;min-width:0}
 #spot .sp-live-team h3{font:500 17px Oswald,sans-serif;letter-spacing:.08em;color:var(--silver2);margin-bottom:7px}
 #spot .sp-player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px solid var(--edge);font-size:14px;align-items:center}
@@ -619,7 +620,8 @@ function renderSpot(){
   };
   body.innerHTML='<div class="sp-live-head"><div><div class="sp-match"><span class="pill">LIVE</span> SAN ANTONIO SPURS vs '+esc(opp.name)+'</div><div class="sp-live-detail">'+esc(g.detail||'Game in progress')+'</div></div><div>'+score+'</div></div>'+
     '<div class="sp-live-cols"><div class="sp-live-team"><h3>SAN ANTONIO · TOP SCORERS</h3>'+rows(sp.id)+'<div class="sp-out"><b>OUT</b>'+outs(sp.id)+'</div></div>'+
-    '<div class="sp-live-team"><h3>'+esc(opp.name.toUpperCase())+' · TOP SCORERS</h3>'+rows(opp.id)+'<div class="sp-out"><b>OUT</b>'+outs(opp.id)+'</div></div></div>';
+    '<div class="sp-live-team"><h3>'+esc(opp.name.toUpperCase())+' · TOP SCORERS</h3>'+rows(opp.id)+'<div class="sp-out"><b>OUT</b>'+outs(opp.id)+'</div></div></div>'+
+    '<div class="sp-game-stats"><h3>SPURS GAME STATS</h3>'+gameStats(g)+'</div>';
   section.classList.toggle('rz',!!redZone(g));
 }
 

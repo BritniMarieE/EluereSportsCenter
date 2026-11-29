@@ -813,7 +813,7 @@ function liveGameMarkup(g){
     var sit=g.sit||{},pos=sit.pos||'',holder=String(pos)===String(t0.id)?t0:String(pos)===String(t1.id)?t1:null;
     if(holder){t0._hasBall=holder===t0;t1._hasBall=holder===t1}
     var ball=sit.spot|| (sit.yardLine!=null?'Ball on '+(holder?holder.abbr+' ':'')+sit.yardLine:'—');
-    var dd=sit.dd||(sit.down&&sit.distance?(sit.down+'th & '+sit.distance):'—');
+    var dn=Number(sit.down),ordDown=dn===1?'1st':dn===2?'2nd':dn===3?'3rd':dn?dn+'th':'—';var dd=sit.dd||(sit.down&&sit.distance?(ordDown+' & '+sit.distance):'—');
     drive='<div class="live-drive"><span>'+(holder?'🏈 '+esc(holder.abbr||holder.short||holder.name)+' HAS BALL':'🏈 —')+'</span><span>'+(ball?esc(ball):'—')+'</span><span>'+(dd?esc(dd):'—')+'</span></div>';
   }
   var body='<div class="live-status">'+status+' <span>'+esc(clock)+'</span>'+(red?'<span class="rzb">RED ZONE</span>':'')+'</div>'+drive;

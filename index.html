@@ -216,6 +216,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 @media(prefers-reduced-motion:reduce){.rzb{animation:none}#spot.rz{animation:none;box-shadow:0 0 0 2px var(--rz)}.tk-track{animation:none}.tk-track .dup{display:none}.tk-win{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.pill{animation:none}}
 
 /* LIVE GAME card */
+.tile[data-live-game]{cursor:pointer}.tile[data-live-game]:hover{border-color:var(--silver2);filter:brightness(1.12)}.tile[data-live-game]:focus-visible{outline:2px solid var(--silver);outline-offset:2px}
 #favsH{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .live-open{margin-left:auto;background:#17191c;border:1px solid var(--silver);color:var(--silver2);font-size:16px;padding:5px 14px;border-radius:8px;animation:livePulse 1.35s ease-in-out infinite}
 @keyframes livePulse{0%,100%{box-shadow:0 0 0 0 rgba(196,206,212,.05);opacity:1}50%{box-shadow:0 0 0 5px rgba(196,206,212,.14);opacity:.78}}
@@ -781,7 +782,7 @@ function liveStatRow(label,a,b){
 function liveGameMarkup(g,finalUntil){
   var f=liveTeamFor(g),d=LIVE_SUM.id===g.id?LIVE_SUM.d:null,final=g.state==='post';
   if(!d)needLiveSummary(g);
-  var t0=g.teams[0],t1=g.teams[1],red=(g.lg==='nfl'||g.lg==='cfb')&&!final&&crunch(g);
+  var t0=g.teams[0],t1=g.teams[1],red=(g.lg==='nfl'||g.lg==='cfb')&&!final&&g.period===4&&crunch(g);
   var status=final?'<b class="pill">FINAL</b>': '<b class="pill">LIVE</b>';
   var clock='—';
   if(!final){
@@ -1005,6 +1006,7 @@ function setOn(sel,fn){document.querySelectorAll(sel).forEach(function(b){b.clas
 document.querySelectorAll('[data-std]').forEach(function(b){b.onclick=function(){S.std=b.getAttribute('data-std');setOn('[data-std]',function(x){return x===b});renderStandings();$('stdBody').scrollTop=0}});
 tick();setInterval(tick,1000);
 loadAll();setInterval(function(){loadAll()},60000);
+setInterval(function(){if(LIVE_UI.view==='card')renderTiles()},5000);
 setInterval(function(){if(spursInfo().live)renderTiles()},20000);
 })();
 </script>

@@ -337,7 +337,7 @@ var S={lg:'all',todayLg:'nba',upLg:'nba',std:'nba',stand:{},fav:false,data:{},sc
 var LIVE_TEAMS=[{name:'Houston Texans',short:'TEXANS',lg:'nfl'},{name:'Seattle Seahawks',short:'SEAHAWKS',lg:'nfl'},{name:'Portland Trail Blazers',short:'BLAZERS',lg:'nba'},{name:'Texas Longhorns',short:'LONGHORNS',lg:'cfb'}];
 var LIVE_UI={initialized:false,view:'grid',selectedId:null};
 var GAME_DETAIL={id:null};
-var LIVE_SUM={id:null,t:0,d:null,busy:false,err:''};
+var LIVE_SUM={byId:Object.create(null)};
 var $=function(i){return document.getElementById(i)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var dk=function(d){return new Date(d).toLocaleDateString('en-CA',{timeZone:TZ})};
@@ -717,8 +717,10 @@ function syncLiveUI(){
 }
 function liveSummaryPath(g){return g.lg==='nba'?'basketball/nba':g.lg==='cfb'?'football/college-football':g.lg==='cvb'?'volleyball/womens-college-volleyball':'football/nfl'}
 function needLiveSummary(g){
-  if(!g||g.state==='pre'||LIVE_SUM.busy||(LIVE_SUM.id===g.id&&Date.now()-LIVE_SUM.t<45000))return;
-  LIVE_SUM.busy=true;
+  if(!g||g.state==='pre')return;
+  var key=String(g.id),c=LIVE_SUM.byId[key]||(LIVE_SUM.byId[key]={id:key,t:0,d:null,busy:false,err:''});
+  if(c.busy||(c.d&&Date.now()-c.t<45000)||(!c.d&&c.err&&Date.now()-c.t<15000))return;
+  c.busy=true;
   getJ(API+'/'+liveSummaryPath(g)+'/summary?event='+encodeURIComponent(g.id)).then(function(j){
     var d=parseLiveSummary(j,g);
     if(!d.scoring.length){
@@ -728,9 +730,9 @@ function needLiveSummary(g){
         .catch(function(){return d});
     }
     return d;
-  }).then(function(d){LIVE_SUM.d=d;LIVE_SUM.err='';LIVE_SUM.id=g.id})
-    .catch(function(e){LIVE_SUM.err=e.message;if(LIVE_SUM.id!==g.id)LIVE_SUM.d=null;LIVE_SUM.id=g.id})
-    .then(function(){LIVE_SUM.t=Date.now();LIVE_SUM.busy=false;renderTiles();renderGameDetail()});
+  }).then(function(d){c.d=d;c.err=''})
+    .catch(function(e){c.err=e.message})
+    .then(function(){c.t=Date.now();c.busy=false;renderTiles();renderGameDetail()});
 }
 function parseLiveSummary(j,g){
   var hc=((j.header&&j.header.competitions)||[])[0]||{},comps=hc.competitors||[],bx=(j.boxscore&&j.boxscore.teams)||[];
@@ -817,7 +819,8 @@ function renderGameDetail(){
   var g=all().filter(function(x){return String(x.id)===String(GAME_DETAIL.id)})[0];
   if(!g){body.innerHTML='<div class="empty">Game details are unavailable.</div>';page.style.display='block';home.style.display='none';return}
   home.style.display='none';page.style.display='block';
-  body.innerHTML=liveGameMarkup(g);
+  var html=liveGameMarkup(g);
+  if(body._renderedHtml!==html){body.innerHTML=html;body._renderedHtml=html;}
 }
 document.addEventListener('click',function(e){
   var back=e.target.closest&&e.target.closest('[data-game-home]');
@@ -834,7 +837,7 @@ function liveStatRow(label,a,b){
   return '<div class="a">'+(a==null||a===''?'—':esc(a))+'</div><div class="mid">'+label+'</div><div class="b">'+(b==null||b===''?'—':esc(b))+'</div>';
 }
 function liveGameMarkup(g){
-  var d=LIVE_SUM.id===g.id?LIVE_SUM.d:null,final=g.state==='post',upcoming=g.state==='pre';
+  var c=LIVE_SUM.byId[String(g.id)],d=c?c.d:null,final=g.state==='post',upcoming=g.state==='pre';
   if(!upcoming&&!d)needLiveSummary(g);
   var t0=g.teams[0],t1=g.teams[1],football=g.lg==='nfl'||g.lg==='cfb';
   var red=football&&!final&&!upcoming&&g.period===4&&crunch(g);
@@ -851,7 +854,7 @@ function liveGameMarkup(g){
   }
   var body='<div class="live-status">'+status+' <span>'+esc(clock)+'</span>'+(red?'<span class="rzb">RED ZONE</span>':'')+'</div>'+drive;
   if(upcoming)return '<div class="live-game">'+head+body+'<div class="live-loading">Game details will appear when the game begins.</div></div>';
-  if(!d)return '<div class="live-game'+(red?' rz':'')+'">'+head+body+'<div class="live-loading">'+(LIVE_SUM.err&&LIVE_SUM.id===g.id?'Game details unavailable.':'Loading game details…')+'</div></div>';
+  if(!d)return '<div class="live-game'+(red?' rz':'')+'">'+head+body+'<div class="live-loading">'+(c&&c.err?'Game details unavailable.':'Loading game details…')+'</div></div>';
   var n=Math.max(4,d.teams[0].lines.length,d.teams[1].lines.length),qhead='<th>TEAM</th>';
   for(var q=0;q<n;q++)qhead+='<th>'+(q<4?q+1:(q===4?'OT':(q-3)+'OT'))+'</th>';
   qhead+='<th>T</th>';

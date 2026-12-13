@@ -36,6 +36,12 @@ async function ensureTables(sql) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sports_pregame_alerts (
+      game_id TEXT PRIMARY KEY,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
 }
 
 export default async function handler(req, res) {
@@ -72,6 +78,8 @@ export default async function handler(req, res) {
     const subscriptions = await sql`SELECT endpoint, subscription FROM sports_push_subscriptions`;
     const existing = await sql`SELECT game_id, active FROM sports_redzone_state`;
     const stateByGame = new Map(existing.map((row) => [String(row.game_id), row.active]));
+    const pregameRows = await sql`SELECT game_id FROM sports_pregame_alerts`;
+    const pregameSent = new Set(pregameRows.map((row) => String(row.game_id)));
     const activeIds = new Set();
     let alertsSent = 0;
 
@@ -85,6 +93,42 @@ export default async function handler(req, res) {
         score: competitor.score ?? '—'
       }));
       const situation = competition?.situation;
+      const kickoff = Date.parse(event.date || competition?.date || '');
+      const minutesToKickoff = (kickoff - Date.now()) / 60000;
+      const priorityTeams = teams.filter((team) => PRIORITY_TEAMS.has(team.name));
+      if (status.state === 'pre' && priorityTeams.length && Number.isFinite(kickoff) &&
+          minutesToKickoff > 0 && minutesToKickoff <= 65 && minutesToKickoff > 55 &&
+          !pregameSent.has(String(event.id))) {
+        const kickoffLabel = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+        }).format(new Date(kickoff));
+        const matchup = teams.map((team) => team.name).join(' vs ');
+        const payload = JSON.stringify({
+          title: priorityTeams.length === 1
+            ? `${priorityTeams[0].name.toUpperCase()} KICKOFF IN 1 HOUR`
+            : 'YOUR TEAMS KICK OFF IN 1 HOUR',
+          body: `${matchup} · Kickoff at ${kickoffLabel}`,
+          tag: `pregame-${event.id}`,
+          url: '/'
+        });
+        const results = await Promise.allSettled(subscriptions.map((row) =>
+          webpush.sendNotification(row.subscription, payload)
+        ));
+        for (let index = 0; index < results.length; index += 1) {
+          const result = results[index];
+          if (result.status === 'fulfilled') alertsSent += 1;
+          else if ([404, 410].includes(result.reason?.statusCode)) {
+            await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+          } else {
+            console.error('Pregame push delivery failed:', result.reason?.message || result.reason);
+          }
+        }
+        await sql`
+          INSERT INTO sports_pregame_alerts (game_id) VALUES (${String(event.id)})
+          ON CONFLICT (game_id) DO NOTHING
+        `;
+        pregameSent.add(String(event.id));
+      }
       const possessionId = String(situation?.possession?.id || situation?.possession || '');
       const offense = teams.find((team) => team.id === possessionId);
       const inside = status.state === 'in' && isInsideRedZone(situation, offense);
@@ -138,7 +182,7 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(200).json({ ok: true, gamesChecked: events.length, alertsSent });
+    return res.status(200).json({ ok: true, gamesChecked: events.length, alertsSent, pregameGamesTracked: pregameSent.size });
   } catch (error) {
     console.error('RedZone scan failed:', error);
     return res.status(500).json({ error: 'RedZone scan failed.' });

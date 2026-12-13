@@ -1,7 +1,7 @@
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; }
-  catch { data = { body: event.data ? event.data.text() : 'A game has entered the RedZone.' }; }
+  catch { data = { body: event.data ? event.data.text() : 'Your sports update is ready.' }; }
   const title = data.title || 'ELUERE SPORTS CENTER';
   const options = {
     body: data.body || 'Your sports update is ready.',

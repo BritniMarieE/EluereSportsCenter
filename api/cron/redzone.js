@@ -290,7 +290,7 @@ export default async function handler(req, res) {
       {
         key: 'cfb',
         label: 'TEXAS LONGHORNS',
-        url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${date}`,
+        url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${date}&groups=80&limit=300`,
         favorites: new Set(['Texas Longhorns']),
         pregameWord: 'KICKOFF'
       },
@@ -304,14 +304,21 @@ export default async function handler(req, res) {
     ];
 
     for (const sport of scheduledSports) {
-      const sportResponse = await fetch(sport.url, {
-        headers: { 'User-Agent': 'EluereSportsCenter/1.0' },
-        cache: 'no-store'
-      });
-      if (!sportResponse.ok) {
-        throw new Error(`${sport.key} scoreboard returned HTTP ${sportResponse.status}`);
+      // One sport's ESPN outage must not block the others.
+      let sportScoreboard;
+      try {
+        const sportResponse = await fetch(sport.url, {
+          headers: { 'User-Agent': 'EluereSportsCenter/1.0' },
+          cache: 'no-store'
+        });
+        if (!sportResponse.ok) {
+          throw new Error(`${sport.key} scoreboard returned HTTP ${sportResponse.status}`);
+        }
+        sportScoreboard = await sportResponse.json();
+      } catch (sportError) {
+        console.error(`${sport.key} scoreboard check failed:`, sportError.message || sportError);
+        continue;
       }
-      const sportScoreboard = await sportResponse.json();
       for (const event of sportScoreboard.events || []) {
         const competition = event.competitions?.[0];
         const status = competition?.status?.type || event.status?.type || {};

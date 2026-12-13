@@ -1,10 +1,12 @@
-# Eluere Sports Center — NFL RedZone Push Alerts
+# Eluere Sports Center — Sports Push Alerts
 
 ## What this adds
 
 - RedZone detection across **all NFL games**.
 - Seahawks and Texans alerts are labeled as priority notifications.
-- One-hour pregame push notifications for Seahawks and Texans games, sent once per game.
+- One-hour pregame push notifications for Seahawks, Texans, Texas Longhorns, Spurs and Trail Blazers games, sent once per game.
+- Seahawks and Texans: live score-change alerts and a final-score alert (the first in-game check only records a baseline).
+- Texas Longhorns, Spurs and Trail Blazers: final-score alert only. No live score alerts.
 - RedZone status appears in today's game cards, the individual team game buttons, and the My Teams tiles.
 - iPhone push notifications are sent on a new RedZone entry, not on every five-minute scan.
 - Notifications can arrive while the Sports Center is closed, once the app and server-side settings are configured.
@@ -19,7 +21,7 @@ Create a Neon Postgres database (or use an existing database) and add these vari
 - `VAPID_SUBJECT`: a contact URI such as `mailto:you@example.com`.
 - `CRON_SECRET`: a long random secret shared with the GitHub Actions workflow.
 
-The API creates its database tables automatically on first use, including the one-time pregame alert ledger.
+The API creates its database tables automatically on first use, including the pregame, final-score and NFL score-state ledgers.
 
 ### Generate VAPID keys
 
@@ -39,7 +41,7 @@ In the repository's Settings → Secrets and variables → Actions, add:
 - `SPORTS_CENTER_URL`: the deployed site origin, for example `https://your-project.vercel.app` (no trailing slash).
 - `CRON_SECRET`: exactly the same value configured in Vercel.
 
-The workflow `.github/workflows/redzone-push.yml` checks the NFL scoreboard every five minutes and calls the protected Vercel endpoint. It sends a pregame notification when a Seahawks or Texans kickoff is 55–65 minutes away, then records that game so it is not sent twice. RedZone alerts are also sent on a new entry into the RedZone. GitHub Actions must be enabled for the repository. Scheduled workflow execution can be delayed by GitHub.
+The workflow `.github/workflows/redzone-push.yml` checks the NFL, college football and NBA scoreboards every five minutes and calls the protected Vercel endpoint. It sends a pregame notification when a favorite team's start is 55–65 minutes away, then records that game so it is not sent twice. RedZone alerts are also sent on a new entry into the RedZone. GitHub Actions must be enabled for the repository, and scheduled workflows only run once this workflow file is on the default branch (`main`). Scheduled workflow execution can be delayed by GitHub.
 
 ## Enable on iPhone
 
@@ -47,7 +49,7 @@ The workflow `.github/workflows/redzone-push.yml` checks the NFL scoreboard ever
 2. Open the deployed site in Safari.
 3. Use Share → Add to Home Screen.
 4. Open Eluere Sports Center from its new Home Screen icon.
-5. Tap **ENABLE REDZONE ALERTS** and allow notifications.
+5. Tap **ENABLE SPORTS ALERTS** and allow notifications.
 
 iOS Home Screen web push requires a supported iOS version and the installed web app to be opened from its Home Screen icon. Safari permission must be allowed.
 

@@ -1132,7 +1132,8 @@ async function setupPush(){
   }catch(e){btn.title=e.message||'Push setup unavailable';}
 }
 
-setupPush();\ntick();setInterval(tick,1000);
+setupPush();
+tick();setInterval(tick,1000);
 loadAll();setInterval(function(){loadAll()},60000);
 setInterval(function(){renderTiles()},5000);
 setInterval(function(){if(spursInfo().live)renderTiles()},20000);

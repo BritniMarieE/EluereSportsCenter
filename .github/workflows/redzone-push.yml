@@ -1,4 +1,4 @@
-name: NFL RedZone Push Alerts
+name: Sports Push Alerts
 
 on:
   schedule:
@@ -13,7 +13,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Check NFL games and send RedZone alerts
+      - name: Check NFL, college football and NBA games and send sports alerts
         env:
           SPORTS_CENTER_URL: ${{ secrets.SPORTS_CENTER_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

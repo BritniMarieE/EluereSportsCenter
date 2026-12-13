@@ -43,6 +43,13 @@ async function ensureTables(sql) {
     )
   `;
   await sql`
+    CREATE TABLE IF NOT EXISTS nfl_score_state (
+      game_id TEXT PRIMARY KEY,
+      score_snapshot TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
     CREATE TABLE IF NOT EXISTS sports_final_alerts (
       game_id TEXT PRIMARY KEY,
       sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -86,6 +93,11 @@ export default async function handler(req, res) {
     const stateByGame = new Map(existing.map((row) => [String(row.game_id), row.active]));
     const pregameRows = await sql`SELECT game_id FROM sports_pregame_alerts`;
     const pregameSent = new Set(pregameRows.map((row) => String(row.game_id)));
+    const scoreRows = await sql`SELECT game_id, score_snapshot FROM nfl_score_state`;
+    const scoreByGame = new Map(scoreRows.map((row) => [String(row.game_id), String(row.score_snapshot)]));
+    const finalRows = await sql`SELECT game_id FROM sports_final_alerts`;
+    const finalSent = new Set(finalRows.map((row) => String(row.game_id)));
+
     const activeIds = new Set();
     let alertsSent = 0;
 
@@ -99,6 +111,94 @@ export default async function handler(req, res) {
         score: competitor.score ?? '—'
       }));
       const situation = competition?.situation;
+      const isFavoriteNflGame = teams.some((team) => PRIORITY_TEAMS.has(team.name));
+      const scoreSnapshot = teams.map((team) => `${team.id}:${team.score}`).sort().join('|');
+      const scoreState = scoreByGame.get(String(event.id));
+
+      // For the Seahawks and Texans, notify only when the scoreboard changes.
+      // The first in-progress observation seeds the baseline without a noisy alert.
+      if (isFavoriteNflGame && status.state === 'in' && scoreState !== undefined &&
+          scoreState !== scoreSnapshot) {
+        const matchup = teams.map((team) => `${team.abbreviation} ${team.score}`).join(' · ');
+        const favorite = teams.find((team) => PRIORITY_TEAMS.has(team.name));
+        const period = competition?.status?.type?.shortDetail || competition?.status?.type?.detail || 'Game in progress';
+        const payload = JSON.stringify({
+          title: `${favorite.name.toUpperCase()} SCORE UPDATE`,
+          body: `${matchup} · ${period}`,
+          tag: `nfl-score-${event.id}-${Date.now()}`,
+          url: '/'
+        });
+        const results = await Promise.allSettled(subscriptions.map((row) =>
+          webpush.sendNotification(row.subscription, payload)
+        ));
+        let delivered = false;
+        for (let index = 0; index < results.length; index += 1) {
+          const result = results[index];
+          if (result.status === 'fulfilled') {
+            alertsSent += 1;
+            delivered = true;
+          } else if ([404, 410].includes(result.reason?.statusCode)) {
+            await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+          } else {
+            console.error('NFL score update push failed:', result.reason?.message || result.reason);
+          }
+        }
+        if (delivered) {
+          await sql`
+            INSERT INTO nfl_score_state (game_id, score_snapshot)
+            VALUES (${String(event.id)}, ${scoreSnapshot})
+            ON CONFLICT (game_id) DO UPDATE
+            SET score_snapshot = EXCLUDED.score_snapshot, updated_at = NOW()
+          `;
+          scoreByGame.set(String(event.id), scoreSnapshot);
+        }
+      } else if (isFavoriteNflGame && status.state === 'in' && scoreState === undefined) {
+        await sql`
+          INSERT INTO nfl_score_state (game_id, score_snapshot)
+          VALUES (${String(event.id)}, ${scoreSnapshot})
+          ON CONFLICT (game_id) DO NOTHING
+        `;
+        scoreByGame.set(String(event.id), scoreSnapshot);
+      }
+
+      // One final-score notification for each Seahawks or Texans game.
+      const nflIsFinal = isFavoriteNflGame && status.state === 'post' &&
+        (status.completed === true || event.status?.type?.completed === true);
+      if (nflIsFinal && !finalSent.has(`nfl:${event.id}`)) {
+        const scoreLine = teams.map((team) => `${team.name} ${team.score}`).join(' · ');
+        const favorite = teams.find((team) => PRIORITY_TEAMS.has(team.name));
+        const winner = teams.find((team) => competition?.competitors?.find((item) =>
+          String(item.id || item.team?.id || '') === team.id)?.winner === true);
+        const payload = JSON.stringify({
+          title: `${favorite.name.toUpperCase()} FINAL`,
+          body: `${scoreLine}${winner ? ` · ${winner.name} win` : ''}`,
+          tag: `final-nfl-${event.id}`,
+          url: '/'
+        });
+        const results = await Promise.allSettled(subscriptions.map((row) =>
+          webpush.sendNotification(row.subscription, payload)
+        ));
+        let delivered = false;
+        for (let index = 0; index < results.length; index += 1) {
+          const result = results[index];
+          if (result.status === 'fulfilled') {
+            alertsSent += 1;
+            delivered = true;
+          } else if ([404, 410].includes(result.reason?.statusCode)) {
+            await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+          } else {
+            console.error('NFL final-score push failed:', result.reason?.message || result.reason);
+          }
+        }
+        if (delivered) {
+          await sql`
+            INSERT INTO sports_final_alerts (game_id) VALUES (${`nfl:${event.id}`})
+            ON CONFLICT (game_id) DO NOTHING
+          `;
+          finalSent.add(`nfl:${event.id}`);
+        }
+      }
+
       const kickoff = Date.parse(event.date || competition?.date || '');
       const minutesToKickoff = (kickoff - Date.now()) / 60000;
       const priorityTeams = teams.filter((team) => PRIORITY_TEAMS.has(team.name));

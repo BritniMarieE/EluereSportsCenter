@@ -2,12 +2,12 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; }
   catch { data = { body: event.data ? event.data.text() : 'A game has entered the RedZone.' }; }
-  const title = data.title || 'NFL RED ZONE';
+  const title = data.title || 'ELUERE SPORTS CENTER';
   const options = {
-    body: data.body || 'A game has entered the RedZone.',
-    icon: 'https://a.espncdn.com/i/teamlogos/nfl/500/sea.png',
-    badge: 'https://a.espncdn.com/i/teamlogos/nfl/500/sea.png',
-    tag: data.tag || 'nfl-redzone',
+    body: data.body || 'Your sports update is ready.',
+    icon: 'https://a.espncdn.com/i/teamlogos/nba/500/sa.png',
+    badge: 'https://a.espncdn.com/i/teamlogos/nba/500/sa.png',
+    tag: data.tag || 'eluere-sports',
     renotify: true,
     data: { url: data.url || '/' }
   };

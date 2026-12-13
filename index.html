@@ -280,6 +280,33 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 @media(max-width:700px){.live-game{padding:11px}.live-game-head{gap:4px}.live-side{flex-direction:column;gap:4px}.live-side img{width:48px;height:48px}.live-side strong{font-size:15px}.live-score{font-size:42px}.live-detail-grid{grid-template-columns:1fr}.live-players{grid-template-columns:1fr 1fr}.live-status{font-size:15px}.live-stats{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.live-open{animation:none}}
 
+
+/* team card countdown + detail view */
+.tile.team-card{cursor:pointer;min-height:132px;padding:10px 12px;border-top-width:3px;display:flex;flex-direction:column;gap:5px}
+.tile.team-card:focus-visible{outline:2px solid var(--silver);outline-offset:2px}
+.tile.team-card .h{justify-content:flex-start;text-align:left;gap:9px;font-size:18px}
+.tile.team-card .m{margin-top:0;text-align:left}
+.tile.team-card .team-record{font-size:11px;color:var(--dim);letter-spacing:.04em}
+.tile.team-card .team-next{font:500 15px Oswald,sans-serif;color:var(--silver2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.team-card .team-countdown{font:700 clamp(27px,3vw,38px)/1 Oswald,sans-serif;color:var(--silver2);letter-spacing:.02em;margin:2px 0}
+.tile.team-card .team-date{font-size:11px;color:var(--dim)}
+.tile.team-card .team-live-score{font:700 25px Oswald,sans-serif;color:var(--silver2)}
+.team-detail-page{flex:1;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:14px 18px}
+.team-detail-page .team-detail-toolbar{position:sticky;top:0;z-index:4;background:linear-gradient(var(--panel) 80%,transparent);padding-bottom:12px}
+.team-detail-head{display:flex;align-items:center;gap:14px;padding:8px 0 16px;border-bottom:1px solid var(--edge);margin-bottom:12px}
+.team-detail-head img{width:58px;height:58px;object-fit:contain}
+.team-detail-head h2{font:700 25px Oswald,sans-serif;color:var(--silver2)}
+.team-detail-head p{font-size:13px;color:var(--dim)}
+.team-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.team-detail-block{background:#0e0e11;border:1px solid var(--edge);border-radius:5px;padding:11px 12px;min-width:0}
+.team-detail-block h3{font:500 14px Oswald,sans-serif;letter-spacing:.1em;color:var(--silver);margin-bottom:7px}
+.team-detail-block p,.team-detail-block li{font-size:13px;color:var(--silver2);line-height:1.55}
+.team-detail-block ul{padding-left:17px}
+.team-detail-block .muted{color:var(--dim)}
+.team-detail-results{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px;padding:5px 0;border-top:1px solid var(--edge)}
+.team-detail-results:first-of-type{border-top:0}
+@media(max-width:620px){.tile.team-card{min-height:122px}.team-detail-page{padding:10px}.team-detail-head img{width:46px;height:46px}.team-detail-head h2{font-size:21px}}
+
 </style>
 </head>
 <body>
@@ -312,6 +339,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
     <section id="std-sec"><h2>STANDINGS<span class="tb" id="stdTabs"><button data-std="nba" class="on">NBA</button><button data-std="nfl">NFL</button></span></h2><div class="scroll" id="stdBody"><div class="empty">Loading standings…</div></div></section>
   </div>
 </main>
+<section id="team-detail" class="team-detail-page" style="display:none"><div id="team-detail-body"></div></section>
 <section id="game-detail" class="game-detail-page" style="display:none">
   <div class="game-detail-toolbar"><button type="button" data-game-home>← BACK TO HOMEPAGE</button></div>
   <div id="game-detail-body"><div class="empty">Loading game details…</div></div>
@@ -381,7 +409,8 @@ function norm(ev,lg){
   if(teams.length<2)return null;
   teams.sort(function(a,b){return a.home-b.home});
   var si=c.situation||null;
-  return{id:ev.id,lg:lg,date:new Date(ev.date),state:ty.state||'pre',detail:ty.shortDetail||ty.detail||'',teams:teams,
+  var broadcasts=(c.broadcasts||[]).map(function(b){return b.names&&b.names.length?b.names.join(', '):(b.name||'')}).filter(Boolean);
+  return{id:ev.id,lg:lg,date:new Date(ev.date),state:ty.state||'pre',detail:ty.shortDetail||ty.detail||'',broadcasts:broadcasts,teams:teams,
     period:Number(st.period)||0,clock:st.clock!=null?Number(st.clock):NaN,dclock:st.displayClock||'',
     sit:si?{pos:String(si.possession&&si.possession.id||si.possession||''),rz:si.isRedZone===true,spot:si.possessionText||si.yardLineText||'',dd:si.shortDownDistanceText||si.downDistanceText||'',down:si.down||null,distance:si.distance||null,yardLine:si.yardLine||null}:null};
 }
@@ -921,53 +950,114 @@ document.addEventListener('click',function(e){
   if(b.hasAttribute('data-today-open')){var l=gamesToday(),g=l.filter(function(x){return x.state==='in'}).sort(function(a,b){return a.date-b.date})[0]||l.filter(function(x){return x.state==='pre'}).sort(function(a,b){return a.date-b.date})[0]||l[0];if(g){LIVE_UI.view='card';LIVE_UI.selectedId=g.id;renderTiles()}return}
   if(b.hasAttribute('data-today-select')||b.hasAttribute('data-today-game')){LIVE_UI.view='card';LIVE_UI.selectedId=b.getAttribute('data-today-select')||b.getAttribute('data-today-game');renderTiles()}
 });
+var TEAM_DETAIL={name:null,league:null,teamId:null,cache:Object.create(null),loading:false};
+function countdownParts(ms){
+  if(ms<=0)return 'Starting now';
+  var total=Math.floor(ms/1000),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60),secs=total%60;
+  if(total>=86400)return days+'d '+hours+'h';
+  if(total>=3600)return hours+'h '+mins+'m';
+  return mins+'m '+secs+'s';
+}
+function teamCardClick(f){
+  var has=function(t){return t.name.indexOf(f.n)>-1};
+  var games=all().filter(function(g){return f.lg.indexOf(g.lg)>-1&&g.teams.some(has)}).sort(function(a,b){return a.date-b.date});
+  var next=games.filter(function(g){return g.state==='pre'}).sort(function(a,b){return a.date-b.date})[0];
+  var ref=next||games.slice().reverse()[0],team=ref&&ref.teams.filter(has)[0];
+  TEAM_DETAIL.name=f.n;TEAM_DETAIL.league=f.lg[0];TEAM_DETAIL.teamId=team&&team.id||null;
+  renderTeamDetail();
+  if(TEAM_DETAIL.teamId)loadTeamDetail(TEAM_DETAIL.league,TEAM_DETAIL.teamId,TEAM_DETAIL.name);
+}
 function renderTiles(){
-  var si=spursInfo(),sl=si.live,state=syncLiveUI(),todayButton=state.live.length?'<button type="button" class="live-open" data-today-open>● TODAY’S GAMES</button>':'';
+  var state=syncLiveUI();
   $('favs').classList.remove('gs');
   if(state.game){
     setH($('favsH'),'<span>TODAY’S GAMES</span>'+todayControls(state));
     setH($('tiles'),liveGameMarkup(state.game));return;
   }
-  setH($('favsH'),'<span>MY TEAMS</span>'+todayButton);
+  setH($('favsH'),'<span>MY TEAMS</span>');
   var A=all(),cards=[];
   FAV_LIST.forEach(function(f,idx){
-    if((f.n==='San Antonio Spurs'&&sl)||f.lg[0]==='wnba')return;
+    if(f.lg[0]==='wnba')return;
     var has=function(t){return t.name.indexOf(f.n)>-1};
     var gs=A.filter(function(g){return f.lg.indexOf(g.lg)>-1&&g.teams.some(has)}).sort(function(a,b){return a.date-b.date});
-    var todayGame=gamesToday().filter(function(g){return g.teams.some(has)})[0];
     var live=gs.filter(function(g){return g.state==='in'})[0],next=gs.filter(function(g){return g.state==='pre'})[0],
-        last=gs.filter(function(g){return g.state==='post'}).pop(),cur=live||next,ref=cur||last,logo='';
-    if(ref){var mt=ref.teams.filter(has)[0];logo=mt?mt.logo:''}
-    if(!logo){var fixedLogos={'San Antonio Spurs':'https://a.espncdn.com/i/teamlogos/nba/500/sa.png','Portland Trail Blazers':'https://a.espncdn.com/i/teamlogos/nba/500/por.png','Seattle Seahawks':'https://a.espncdn.com/i/teamlogos/nfl/500/sea.png','Houston Texans':'https://a.espncdn.com/i/teamlogos/nfl/500/hou.png','Texas Longhorns':'https://a.espncdn.com/i/teamlogos/ncaa/500/251.png'};logo=fixedLogos[f.n]||''}
-    var sd=function(g){var m=g.teams.filter(has)[0],o=g.teams.filter(function(t){return t!==m})[0]||m;return{m:m,o:o,p:m.home?'vs ':'@ '}};
-    var l1='<span style="color:var(--dim)">No games in this window</span>',l2='';
-    var recordTeam=(ref&&ref.teams.filter(has)[0])||null;
-    var record=recordTeam&&recordTeam.rec?recordTeam.rec:'—';
-    var streakGames=gs.filter(function(g){return g.state==='post'}).sort(function(a,b){return b.date-a.date}),streak='',streakCount=0;
-    for(var si2=0;si2<streakGames.length;si2++){var sg=streakGames[si2],sm=sg.teams.filter(has)[0],so=sg.teams.filter(function(t){return !has(t)})[0];if(!sm||!so)continue;var sw=(sm.win||Number(sm.score)>Number(so.score))?'W':'L';if(!streak)streak=sw;if(sw!==streak)break;streakCount++}
-    var streakLabel=streak&&streakCount?streak+streakCount:'—';
-    var cond=live?tileCond(live,has):null;
-    if(live){var x=sd(live);l1='<span class="pill">LIVE</span> <b class="tsc">'+esc(x.m.score!=null?x.m.score:0)+'–'+esc(x.o.score!=null?x.o.score:0)+'</b> '+x.p+esc(x.o.name)+'<br>'+esc(live.detail)+' · '+LBL[live.lg]+
-      (cond?'<br><span class="rzb">'+cond.t+'</span> <span class="cnd">'+esc(cond.d)+'</span>':'')}
-    else if(next){var y=sd(next);l1='Next: <b>'+y.p+esc(y.o.name)+'</b><br>'+fD(next.date)+' · '+fT(next.date)+' · '+LBL[next.lg]}
-    if(last){var z=sd(last),w=z.m.win||Number(z.m.score)>Number(z.o.score);
-      l2='<br>Last: <b class="'+(w?'W':'L')+'">'+(w?'W':'L')+' '+esc(z.m.score)+'–'+esc(z.o.score)+'</b> '+z.p+esc(z.o.name)}
-    var isTodayGame=!!todayGame;
-    var html='<div class="tile'+(live?' in':'')+(cond?' rz':'')+'"'+(isTodayGame?' data-today-game="'+esc(todayGame.id)+'" role="button" tabindex="0" title="Open today’s games"':'')+'><div class="h">'+(logo?'<img class="team-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+f.s+'</span></div><div class="m"><div>Record: <b>'+esc(record)+'</b> <em class="stk">'+esc(streakLabel)+'</em></div><div>'+l1+'</div><div>'+l2.replace(/^<br>/,'')+'</div></div></div>';
+      ref=live||next||gs.slice().reverse()[0],mt=ref&&ref.teams.filter(has)[0],opp=ref&&ref.teams.filter(function(t){return !has(t)})[0];
+    var fixed={'San Antonio Spurs':'https://a.espncdn.com/i/teamlogos/nba/500/sa.png','Portland Trail Blazers':'https://a.espncdn.com/i/teamlogos/nba/500/por.png','Seattle Seahawks':'https://a.espncdn.com/i/teamlogos/nfl/500/sea.png','Houston Texans':'https://a.espncdn.com/i/teamlogos/nfl/500/hou.png','Texas Longhorns':'https://a.espncdn.com/i/teamlogos/ncaa/500/251.png'};
+    var logo=mt&&mt.logo||fixed[f.n]||'',record=mt&&mt.rec||'—',content='';
+    if(live){
+      var my=live.teams.filter(has)[0],other=live.teams.filter(function(t){return !has(t)})[0];
+      content='<div class="team-live-score"><span class="pill">LIVE</span> '+esc(my.score==null?'—':my.score)+'–'+esc(other.score==null?'—':other.score)+'</div><div class="team-next">'+(my.home?'vs ':'@ ')+esc(other.name)+'</div><div class="team-date">'+esc(live.detail||'Game in progress')+' · '+LBL[live.lg]+'</div>';
+    }else if(next&&opp){
+      content='<div class="team-next">'+(mt.home?'vs ':'@ ')+esc(opp.name)+'</div><div class="team-countdown" data-countdown="'+next.date.getTime()+'">'+countdownParts(next.date.getTime()-Date.now())+'</div><div class="team-date">'+fD(next.date)+' · '+fT(next.date)+'</div>';
+    }else{
+      content='<div class="team-next">No upcoming game found</div><div class="team-countdown">—</div><div class="team-date">Tap for team details</div>';
+    }
+    var html='<div class="tile team-card'+(live?' in':'')+'" data-team-card="'+esc(f.n)+'" role="button" tabindex="0" aria-label="Open '+esc(f.n)+' details"><div class="h">'+(logo?'<img class="team-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+esc(f.s)+'</span></div><div class="team-record">RECORD · '+esc(record)+'</div>'+content+'</div>';
     cards.push({when:live?-1:(next?next.date.getTime():Infinity),order:idx,html:html});
   });
-  var sp=si.last&&si.last.teams.filter(isSpurs)[0],op=si.last&&si.last.teams.filter(function(t){return !isSpurs(t)})[0];
-  var lastHtml=sp&&op?'<b class="'+((sp.win||Number(sp.score)>Number(op.score))?'W':'L')+'">'+((sp.win||Number(sp.score)>Number(op.score))?'W':'L')+' '+esc(sp.score)+'–'+esc(op.score)+'</b> '+(sp.home?'vs ':'@ ')+esc(op.name):'—';
-  var next=si.next,oppNext=next&&next.teams.filter(function(t){return !isSpurs(t)})[0],homeNext=next&&next.teams.filter(isSpurs)[0];
-  var stk=spursStreak(),rec=si.rec||'—';
-  var nextHtml=next&&oppNext?'<b>'+(homeNext.home?'vs ':'@ ') +esc(oppNext.name)+'</b> · <span id="spursMiniCd" data-t="'+next.date.getTime()+'">--</span>':'—';
-  if(!sl){
-    var mini='<div class="tile spurs-mini"><div class="h"><img class="team-logo" src="https://a.espncdn.com/i/teamlogos/nba/500/sa.png" alt="Spurs"><span>SAN ANTONIO SPURS</span></div><div class="m"><div>Record: <b>'+esc(rec)+'</b>'+(stk?' <em class="stk">'+esc(stk)+'</em>':'')+'</div><div>Next: '+(next&&oppNext?'<b>'+(homeNext.home?'vs ':'@ ')+esc(oppNext.name)+'</b> · '+fD(next.date)+' · '+fT(next.date):'—')+'</div><div>Last: '+lastHtml+'</div></div></div>';
-    cards.push({when:next?next.date.getTime():Infinity,order:0,html:mini});
-  }
-  cards.sort(function(a,b){return (a.when-b.when)||(a.order-b.order)});
+  cards.sort(function(a,b){return(a.when-b.when)||(a.order-b.order)});
   setH($('tiles'),cards.map(function(c){return c.html}).join('')||'<div class="empty">Loading…</div>');
 }
+document.addEventListener('click',function(e){
+  var c=e.target.closest&&e.target.closest('[data-team-card]');
+  if(c){var f=FAV_LIST.filter(function(x){return x.n===c.getAttribute('data-team-card')})[0];if(f)teamCardClick(f)}
+});
+document.addEventListener('keydown',function(e){
+  var c=e.target.closest&&e.target.closest('[data-team-card]');
+  if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();var f=FAV_LIST.filter(function(x){return x.n===c.getAttribute('data-team-card')})[0];if(f)teamCardClick(f)}
+});
+function detailBlock(title,body){return body?'<section class="team-detail-block"><h3>'+title+'</h3>'+body+'</section>':''}
+function renderTeamDetail(){
+  var page=$('team-detail'),home=$('home-main'),body=$('team-detail-body');
+  if(!page||!home||!body)return;
+  if(!TEAM_DETAIL.name){page.style.display='none';home.style.display='';return}
+  home.style.display='none';$('game-detail').style.display='none';page.style.display='block';
+  var data=TEAM_DETAIL.cache[TEAM_DETAIL.league+':'+TEAM_DETAIL.teamId],f=FAV_LIST.filter(function(x){return x.n===TEAM_DETAIL.name})[0];
+  var logo=(data&&data.logo)||({'San Antonio Spurs':'https://a.espncdn.com/i/teamlogos/nba/500/sa.png','Portland Trail Blazers':'https://a.espncdn.com/i/teamlogos/nba/500/por.png','Seattle Seahawks':'https://a.espncdn.com/i/teamlogos/nfl/500/sea.png','Houston Texans':'https://a.espncdn.com/i/teamlogos/nfl/500/hou.png','Texas Longhorns':'https://a.espncdn.com/i/teamlogos/ncaa/500/251.png'}[TEAM_DETAIL.name]||'');
+  var html='<div class="team-detail-toolbar"><button type="button" data-team-home>← BACK TO HOMEPAGE</button></div><div class="team-detail-head">'+(logo?'<img src="'+esc(logo)+'" alt="">':'')+'<div><h2>'+esc(TEAM_DETAIL.name)+'</h2><p>'+esc((f&&LBL[f.lg[0]])||'TEAM')+'</p></div></div>';
+  if(TEAM_DETAIL.loading&&!data)html+='<p class="muted">Loading team details…</p>';
+  if(data){
+    html+='<div class="team-detail-grid">';
+    html+=detailBlock('SEASON SNAPSHOT',data.record?'<p>Record: <b>'+esc(data.record)+'</b></p>':'');
+    html+=detailBlock('CURRENT STREAK',data.streak?'<p>'+esc(data.streak)+'</p>':'');
+    html+=detailBlock('CONFERENCE / DIVISION',data.standing?'<p>'+esc(data.standing)+'</p>':'');
+    html+=detailBlock('HOME / AWAY',data.homeAway?'<p>'+esc(data.homeAway)+'</p>':'');
+    html+=detailBlock('LAST 5 RESULTS',data.last5.length?data.last5.map(function(g){return '<div class="team-detail-results"><span><b class="'+(g.win?'W':'L')+'">'+(g.win?'W':'L')+'</b> '+esc(g.opponent)+'</span><b>'+esc(g.score)+'</b></div>'}).join(''):'');
+    html+=detailBlock('NEXT 3 GAMES',data.upcoming.length?data.upcoming.map(function(g){return '<div class="team-detail-results"><span>'+esc(g.home?'vs ':'@ ')+esc(g.opponent)+'</span><b>'+esc(g.date)+'</b></div>'+(g.broadcast?'<p class="muted">'+esc(g.broadcast)+'</p>':'')}).join(''):'');
+    html+=detailBlock('NEXT OPPONENT RECORD',data.opponentRecord?'<p>'+esc(data.opponentRecord)+'</p>':'');
+    html+=detailBlock('SCORING AVERAGES',data.averages?'<p>'+esc(data.averages)+'</p>':'');
+    html+='</div>';
+  }
+  if(!data&&!TEAM_DETAIL.loading)html+='<p class="muted">Team details are unavailable from the current data feed.</p>';
+  body.innerHTML=html;
+}
+async function loadTeamDetail(lg,id,name){
+  var key=lg+':'+id,old=TEAM_DETAIL.cache[key];if(old&&Date.now()-old.t<300000){TEAM_DETAIL.loading=false;renderTeamDetail();return}
+  TEAM_DETAIL.loading=true;renderTeamDetail();
+  var path=lg==='nba'?'basketball/nba':lg==='nfl'?'football/nfl':'football/college-football';
+  try{
+    var j=await getJ(API+'/'+path+'/teams/'+encodeURIComponent(id)+'/schedule');
+    var games=(j.events||[]).map(function(e){return norm(e,lg)}).filter(Boolean).sort(function(a,b){return a.date-b.date});
+    var mine=function(g){return g.teams.filter(function(t){return t.id===String(id)||t.name===name||t.name.indexOf(name)>-1})[0]};
+    var done=games.filter(function(g){return g.state==='post'}),future=games.filter(function(g){return g.state==='pre'});
+    var wins=done.filter(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];return t&&o&&(t.win||Number(t.score)>Number(o.score))});
+    var losses=done.length-wins.length,latest=done.slice().reverse(),last5=latest.slice(0,5).map(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0],win=!!(t&&(t.win||Number(t.score)>Number(o.score)));return{win:win,opponent:o&&o.name,score:t&&o?(t.score+'–'+o.score):''}});
+    var streak='',count=0;latest.forEach(function(g){if(!g.teams.length)return;var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];if(!t||!o)return;var w=!!(t.win||Number(t.score)>Number(o.score));var x=w?'W':'L';if(!streak)streak=x;if(x!==streak)return;count++});
+    var home=done.filter(function(g){var t=mine(g);return t&&t.home}),away=done.filter(function(g){var t=mine(g);return t&&!t.home});
+    function split(arr){var w=arr.filter(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];return t&&o&&(t.win||Number(t.score)>Number(o.score))}).length;return w+'–'+(arr.length-w)}
+    var scored=0,allowed=0,scoredN=0;done.forEach(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];if(t&&o&&isFinite(Number(t.score))&&isFinite(Number(o.score))){scored+=Number(t.score);allowed+=Number(o.score);scoredN++}});
+    var upcoming=future.slice(0,3).map(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];return{home:t&&t.home,opponent:o&&o.name,date:fD(g.date)+' · '+fT(g.date),broadcast:(g.broadcasts||[]).join(', ')}});
+    var nextOpp=future[0]&&future[0].teams.filter(function(x){return x.id!==String(id)})[0],opponentRecord=nextOpp&&nextOpp.rec;
+    var standings=S.stand[lg],standing='';
+    if(standings&&standings.confs){standings.confs.forEach(function(c){var pos=c.teams.findIndex(function(t){return t.name===name||t.name.indexOf(name)>-1});if(pos>=0)standing=c.full+' · '+(pos+1)+' of '+c.teams.length})}
+    var record=j.team&&j.team.recordSummary|| (done.length?(wins.length+'–'+losses):'');
+    TEAM_DETAIL.cache[key]={t:Date.now(),logo:j.team&&j.team.logos&&j.team.logos[0]&&j.team.logos[0].href,record:record,streak:streak?streak+count:'',standing:standing,
+      homeAway:done.length?'Home '+split(home)+' · Away '+split(away):'',last5:last5,upcoming:upcoming,opponentRecord:opponentRecord||'',
+      averages:scoredN?'For '+(scored/scoredN).toFixed(1)+' · Against '+(allowed/scoredN).toFixed(1)+' per game':''};
+  }catch(e){TEAM_DETAIL.cache[key]=null}
+  TEAM_DETAIL.loading=false;renderTeamDetail();
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-team-home]')){TEAM_DETAIL.name=null;TEAM_DETAIL.teamId=null;renderTeamDetail()}});
 /* ---- Spurs live game stats (ESPN game summary) ---- */
 var SUM={id:null,t:0,d:null,busy:false,err:''};
 function needSum(g){
@@ -1080,6 +1170,7 @@ function tick(){
     else{var s=Math.floor(ms/1000),d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),ss=s%60,p=function(x){return String(x).padStart(2,'0')};
       c.textContent=(d?d+'d ':'')+p(hh)+':'+p(m)+':'+p(ss)}
   });
+  document.querySelectorAll('[data-countdown]').forEach(function(c){c.textContent=countdownParts(Number(c.getAttribute('data-countdown'))-Date.now())});
 }
 function setOn(sel,fn){document.querySelectorAll(sel).forEach(function(b){b.classList.toggle('on',fn(b))})}
 document.querySelectorAll('[data-std]').forEach(function(b){b.onclick=function(){S.std=b.getAttribute('data-std');setOn('[data-std]',function(x){return x===b});renderStandings();$('stdBody').scrollTop=0}});

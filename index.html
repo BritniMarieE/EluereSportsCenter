@@ -1094,23 +1094,39 @@ async async function setupPush(){
   try{
     var reg=await navigator.serviceWorker.register('/sw.js');
     var existing=await reg.pushManager.getSubscription();
-    if(existing){PUSH.enabled=true;btn.textContent='REDZONE ALERTS ON';btn.classList.add('enabled')}
+    function setPushButton(enabled){
+      PUSH.enabled=enabled;btn.textContent=enabled?'REDZONE ALERTS ON':'ENABLE REDZONE ALERTS';
+      btn.classList.toggle('enabled',enabled);
+    }
+    setPushButton(!!existing);
     btn.addEventListener('click',async function(){
-      btn.disabled=true;btn.textContent='SETTING UP…';
+      btn.disabled=true;
       try{
+        if(PUSH.enabled){
+          var current=await reg.pushManager.getSubscription();
+          if(current){
+            var removed=await fetch('/api/push/subscribe',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:current.endpoint})});
+            if(!removed.ok)throw new Error('Could not turn off alerts on the server.');
+            await current.unsubscribe();
+          }
+          setPushButton(false);
+          return;
+        }
+        btn.textContent='SETTING UP…';
         if(!window.matchMedia('(display-mode: standalone)').matches&&!window.navigator.standalone){
           alert('On iPhone, first add Eluere Sports Center to your Home Screen, then open it from that icon to enable notifications.');
-          btn.textContent='ENABLE REDZONE ALERTS';btn.disabled=false;return;
+          btn.textContent='ENABLE REDZONE ALERTS';return;
         }
         var permission=await Notification.requestPermission();
         if(permission!=='granted')throw new Error('Notification permission was not granted.');
         var keyRes=await fetch('/api/push/subscribe');if(!keyRes.ok)throw new Error('Push service is not configured yet.');
         var keyData=await keyRes.json();if(!keyData.publicKey)throw new Error('Missing push public key.');
-        var sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64bytes(keyData.publicKey)});
+        var sub=await reg.pushManager.getSubscription();
+        if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64bytes(keyData.publicKey)});
         var saved=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});
         if(!saved.ok)throw new Error('Could not save this phone for alerts.');
-        PUSH.enabled=true;btn.textContent='REDZONE ALERTS ON';btn.classList.add('enabled');
-      }catch(e){alert(e.message||'Could not enable notifications.');btn.textContent='ENABLE REDZONE ALERTS'}
+        setPushButton(true);
+      }catch(e){alert(e.message||'Could not update notifications.');btn.textContent=PUSH.enabled?'REDZONE ALERTS ON':'ENABLE REDZONE ALERTS'}
       btn.disabled=false;
     });
   }catch(e){btn.title=e.message||'Push setup unavailable';}

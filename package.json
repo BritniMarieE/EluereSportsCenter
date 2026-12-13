@@ -1,0 +1,12 @@
+{
+  "name": "eluere-sports-center",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate-vapid-keys": "node scripts/generate-vapid-keys.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "web-push": "^3.6.7"
+  }
+}

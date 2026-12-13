@@ -285,7 +285,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 <header>
   <img src="https://a.espncdn.com/i/teamlogos/nba/500/sa.png" alt="Spurs" onerror="this.style.display='none'">
   <div class="brand"><h1>ELUERE SPORTS CENTER</h1><p>GO SPURS GO · SAN ANTONIO</p></div>
-  <button type="button" class="push-setup" id="pushSetup">ENABLE REDZONE ALERTS</button>
+  <button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button>
 
 </header>
 
@@ -1095,7 +1095,7 @@ async function setupPush(){
     var reg=await navigator.serviceWorker.register('/sw.js');
     var existing=await reg.pushManager.getSubscription();
     function setPushButton(enabled){
-      PUSH.enabled=enabled;btn.textContent=enabled?'REDZONE ALERTS ON':'ENABLE REDZONE ALERTS';
+      PUSH.enabled=enabled;btn.textContent=enabled?'SPORTS ALERTS ON':'ENABLE SPORTS ALERTS';
       btn.classList.toggle('enabled',enabled);
     }
     setPushButton(!!existing);
@@ -1115,7 +1115,7 @@ async function setupPush(){
         btn.textContent='SETTING UP…';
         if(!window.matchMedia('(display-mode: standalone)').matches&&!window.navigator.standalone){
           alert('On iPhone, first add Eluere Sports Center to your Home Screen, then open it from that icon to enable notifications.');
-          btn.textContent='ENABLE REDZONE ALERTS';return;
+          btn.textContent='ENABLE SPORTS ALERTS';return;
         }
         var permission=await Notification.requestPermission();
         if(permission!=='granted')throw new Error('Notification permission was not granted.');
@@ -1126,7 +1126,7 @@ async function setupPush(){
         var saved=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});
         if(!saved.ok)throw new Error('Could not save this phone for alerts.');
         setPushButton(true);
-      }catch(e){alert(e.message||'Could not update notifications.');btn.textContent=PUSH.enabled?'REDZONE ALERTS ON':'ENABLE REDZONE ALERTS'}
+      }catch(e){alert(e.message||'Could not update notifications.');btn.textContent=PUSH.enabled?'SPORTS ALERTS ON':'ENABLE SPORTS ALERTS'}
       btn.disabled=false;
     });
   }catch(e){btn.title=e.message||'Push setup unavailable';}

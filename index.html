@@ -235,6 +235,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 .live-tabs button.rz-alert,.live-tabs button.rz-alert.on{background:#ff1a1a;color:#fff;border-color:#ff1a1a;box-shadow:0 0 0 2px rgba(255,26,26,.25),0 0 16px rgba(255,26,26,.4);animation:rzp 2.4s ease-in-out infinite}
 .push-setup{margin-left:auto;background:#17191c;border-color:var(--line);color:var(--silver2);font-size:13px;padding:7px 12px;white-space:nowrap}
 .push-setup.enabled{border-color:#527b5c;color:#b9e6c2}
+.push-test{margin-left:8px}.push-test[hidden]{display:none}
 .push-setup:disabled{opacity:.6;cursor:wait}
 .live-game{grid-column:1/-1;width:100%;background:linear-gradient(145deg,#202428,#0d0e10 65%);border:2px solid var(--silver);border-radius:10px;padding:16px;min-width:0}
 .live-game.rz{border-color:#ff1a1a;box-shadow:0 0 0 2px rgba(255,26,26,.35),0 0 20px rgba(255,26,26,.2)}
@@ -285,6 +286,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 <header>
   <img src="https://a.espncdn.com/i/teamlogos/nba/500/sa.png" alt="Spurs" onerror="this.style.display='none'">
   <div class="brand"><h1>ELUERE SPORTS CENTER</h1><p>GO SPURS GO · SAN ANTONIO</p></div>
+  <button type="button" class="push-setup push-test" id="pushTest" hidden>TEST ALERT</button>
   <button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button>
 
 </header>
@@ -1094,11 +1096,25 @@ async function setupPush(){
   try{
     var reg=await navigator.serviceWorker.register('/sw.js');
     var existing=await reg.pushManager.getSubscription();
+    var testBtn=$('pushTest');
     function setPushButton(enabled){
       PUSH.enabled=enabled;btn.textContent=enabled?'SPORTS ALERTS ON':'ENABLE SPORTS ALERTS';
       btn.classList.toggle('enabled',enabled);
+      if(testBtn)testBtn.hidden=!enabled;
     }
     setPushButton(!!existing);
+    if(testBtn)testBtn.addEventListener('click',async function(){
+      testBtn.disabled=true;testBtn.textContent='SENDING…';
+      try{
+        var current=await reg.pushManager.getSubscription();
+        if(!current)throw new Error('This device is not subscribed yet.');
+        var response=await fetch('/api/push/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:current.endpoint})});
+        var result=await response.json().catch(function(){return{}});
+        if(!response.ok)throw new Error(result.error||'Could not send a test alert.');
+        alert('Test alert sent. Check your iPhone notifications.');
+      }catch(e){alert(e.message||'Could not send a test alert.');}
+      testBtn.disabled=false;testBtn.textContent='TEST ALERT';
+    });
     btn.addEventListener('click',async function(){
       btn.disabled=true;
       try{

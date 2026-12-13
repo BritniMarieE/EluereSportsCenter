@@ -233,7 +233,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 .live-tabs button{font-size:15px;border-radius:8px;padding:5px 13px}
 .live-tabs button.on{background:var(--silver);color:#09090b;border-color:var(--silver)}
 .live-tabs button.rz-alert,.live-tabs button.rz-alert.on{background:#ff1a1a;color:#fff;border-color:#ff1a1a;box-shadow:0 0 0 2px rgba(255,26,26,.25),0 0 16px rgba(255,26,26,.4);animation:rzp 2.4s ease-in-out infinite}
-.push-setup{margin-left:auto;background:#17191c;border-color:var(--line);color:var(--silver2);font-size:13px;padding:7px 12px;white-space:nowrap}
+.push-controls{margin-left:auto;display:flex;align-items:center;gap:8px}.push-setup{margin-left:0;background:#17191c;border-color:var(--line);color:var(--silver2);font-size:13px;padding:7px 12px;white-space:nowrap}
 .push-setup.enabled{border-color:#527b5c;color:#b9e6c2}
 .push-test{margin-left:8px}.push-test[hidden]{display:none}
 .push-setup:disabled{opacity:.6;cursor:wait}
@@ -286,8 +286,6 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 <header>
   <img src="https://a.espncdn.com/i/teamlogos/nba/500/sa.png" alt="Spurs" onerror="this.style.display='none'">
   <div class="brand"><h1>ELUERE SPORTS CENTER</h1><p>GO SPURS GO · SAN ANTONIO</p></div>
-  <button type="button" class="push-setup push-test" id="pushTest" hidden>TEST ALERT</button>
-  <button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button>
 
 </header>
 
@@ -319,7 +317,12 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
   <div id="game-detail-body"><div class="empty">Loading game details…</div></div>
 </section>
 
-<footer id="foot"></footer>
+<footer id="foot">
+  <div class="push-controls" aria-label="Push notification settings">
+    <button type="button" class="push-setup push-test" id="pushTest" hidden>TEST ALERT</button>
+    <button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button>
+  </div>
+</footer>
 
 <script>
 (function(){

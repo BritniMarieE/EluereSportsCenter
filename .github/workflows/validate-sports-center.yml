@@ -1,0 +1,33 @@
+name: Validate Sports Center
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/redzone-push-alerts
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server and service-worker JavaScript
+        run: |
+          node --check api/push/subscribe.js
+          node --check api/cron/redzone.js
+          node --check sw.js
+          node --check scripts/generate-vapid-keys.mjs
+      - name: Check dashboard JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          source = open("index.html", encoding="utf-8").read()
+          scripts = re.findall(r"<script>(.*?)</script>", source, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline app script, found {len(scripts)}")
+          open("/tmp/sports-center.js", "w", encoding="utf-8").write(scripts[0])
+          PY
+          node --check /tmp/sports-center.js

@@ -28,8 +28,21 @@ export default async function handler(req, res) {
     if (!process.env.VAPID_PUBLIC_KEY) return res.status(503).json({ error: 'Push notifications are not configured.' });
     return res.status(200).json({ publicKey: process.env.VAPID_PUBLIC_KEY });
   }
+  if (req.method === 'DELETE') {
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      if (!body?.endpoint) return res.status(400).json({ error: 'Missing subscription endpoint.' });
+      const sql = database();
+      await ensureTables(sql);
+      await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${body.endpoint}`;
+      return res.status(200).json({ ok: true });
+    } catch (error) {
+      console.error('Push unsubscribe error:', error);
+      return res.status(500).json({ error: 'Could not remove push subscription.' });
+    }
+  }
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST');
+    res.setHeader('Allow', 'GET, POST, DELETE');
     return res.status(405).json({ error: 'Method not allowed.' });
   }
   try {

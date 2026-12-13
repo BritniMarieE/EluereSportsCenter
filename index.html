@@ -409,7 +409,7 @@ function norm(ev,lg){
   if(teams.length<2)return null;
   teams.sort(function(a,b){return a.home-b.home});
   var si=c.situation||null;
-  var broadcasts=(c.broadcasts||[]).map(function(b){return b.names&&b.names.length?b.names.join(', '):(b.name||'')}).filter(Boolean);
+  var broadcasts=(c.broadcasts||[]).concat(c.geoBroadcasts||[]).map(function(b){return b.names&&b.names.length?b.names.join(', '):(b.media&&b.media.shortName)||(b.name||b.shortName||'')}).filter(Boolean);
   return{id:ev.id,lg:lg,date:new Date(ev.date),state:ty.state||'pre',detail:ty.shortDetail||ty.detail||'',broadcasts:broadcasts,teams:teams,
     period:Number(st.period)||0,clock:st.clock!=null?Number(st.clock):NaN,dclock:st.displayClock||'',
     sit:si?{pos:String(si.possession&&si.possession.id||si.possession||''),rz:si.isRedZone===true,spot:si.possessionText||si.yardLineText||'',dd:si.shortDownDistanceText||si.downDistanceText||'',down:si.down||null,distance:si.distance||null,yardLine:si.yardLine||null}:null};
@@ -459,7 +459,7 @@ async function loadAll(force){
 }
 
 /* ---- standings (NBA + NFL only) ---- */
-var STD=[{id:'nba',path:'basketball/nba'},{id:'nfl',path:'football/nfl'}];
+var STD=[{id:'nba',path:'basketball/nba'},{id:'nfl',path:'football/nfl'},{id:'cfb',path:'football/college-football'}];
 var sv=function(e,t){var x=(e.stats||[]).filter(function(s){return s.type===t||s.name===t})[0];return x?x.displayValue:''};
 async function loadStandings(force){
   await Promise.all(STD.map(async function(L){

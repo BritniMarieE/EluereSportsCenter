@@ -963,17 +963,14 @@ function teamCardClick(f){
   var games=all().filter(function(g){return f.lg.indexOf(g.lg)>-1&&g.teams.some(has)}).sort(function(a,b){return a.date-b.date});
   var next=games.filter(function(g){return g.state==='pre'}).sort(function(a,b){return a.date-b.date})[0];
   var ref=next||games.slice().reverse()[0],team=ref&&ref.teams.filter(has)[0];
-  TEAM_DETAIL.name=f.n;TEAM_DETAIL.league=f.lg[0];TEAM_DETAIL.teamId=team&&team.id||null;
+  var fallbackIds={'San Antonio Spurs':'24','Portland Trail Blazers':'22','Seattle Seahawks':'26','Houston Texans':'34','Texas Longhorns':'251'};
+  TEAM_DETAIL.name=f.n;TEAM_DETAIL.league=f.lg[0];TEAM_DETAIL.teamId=team&&team.id||fallbackIds[f.n]||null;
   renderTeamDetail();
   if(TEAM_DETAIL.teamId)loadTeamDetail(TEAM_DETAIL.league,TEAM_DETAIL.teamId,TEAM_DETAIL.name);
 }
 function renderTiles(){
   var state=syncLiveUI();
   $('favs').classList.remove('gs');
-  if(state.game){
-    setH($('favsH'),'<span>TODAY’S GAMES</span>'+todayControls(state));
-    setH($('tiles'),liveGameMarkup(state.game));return;
-  }
   setH($('favsH'),'<span>MY TEAMS</span>');
   var A=all(),cards=[];
   FAV_LIST.forEach(function(f,idx){
@@ -1042,7 +1039,7 @@ async function loadTeamDetail(lg,id,name){
     var done=games.filter(function(g){return g.state==='post'}),future=games.filter(function(g){return g.state==='pre'});
     var wins=done.filter(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];return t&&o&&(t.win||Number(t.score)>Number(o.score))});
     var losses=done.length-wins.length,latest=done.slice().reverse(),last5=latest.slice(0,5).map(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0],win=!!(t&&(t.win||Number(t.score)>Number(o.score)));return{win:win,opponent:o&&o.name,score:t&&o?(t.score+'–'+o.score):''}});
-    var streak='',count=0;latest.forEach(function(g){if(!g.teams.length)return;var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];if(!t||!o)return;var w=!!(t.win||Number(t.score)>Number(o.score));var x=w?'W':'L';if(!streak)streak=x;if(x!==streak)return;count++});
+    var streak='',count=0;for(var si=0;si<latest.length;si++){var sg=latest[si],t=mine(sg),o=sg.teams.filter(function(x){return x!==t})[0];if(!t||!o)continue;var x=(t.win||Number(t.score)>Number(o.score))?'W':'L';if(!streak)streak=x;if(x!==streak)break;count++}
     var home=done.filter(function(g){var t=mine(g);return t&&t.home}),away=done.filter(function(g){var t=mine(g);return t&&!t.home});
     function split(arr){var w=arr.filter(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];return t&&o&&(t.win||Number(t.score)>Number(o.score))}).length;return w+'–'+(arr.length-w)}
     var scored=0,allowed=0,scoredN=0;done.forEach(function(g){var t=mine(g),o=g.teams.filter(function(x){return x!==t})[0];if(t&&o&&isFinite(Number(t.score))&&isFinite(Number(o.score))){scored+=Number(t.score);allowed+=Number(o.score);scoredN++}});

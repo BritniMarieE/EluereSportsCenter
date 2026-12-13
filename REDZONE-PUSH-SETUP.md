@@ -59,6 +59,8 @@ iOS Home Screen web push requires a supported iOS version and the installed web 
 - Use the workflow's Run workflow button to manually test the scanner.
 - The endpoint is `POST /api/cron/redzone`; it requires the `CRON_SECRET` bearer token.
 - Subscribe an iPhone from the installed Home Screen app first.
+- After subscribing, the dashboard shows a **TEST ALERT** button. Tap it to send a test only to that device; it does not touch game-alert history.
+- Check `GET /api/push/health` to confirm the database connection and VAPID configuration. It reports configuration status only and never returns secrets.
 - A real NFL RedZone entry is required for an end-to-end RedZone delivery test.
 - A Seahawks or Texans game within the one-hour pregame window is required for an end-to-end kickoff alert test.
 

@@ -1,0 +1,28 @@
+name: NFL RedZone Push Alerts
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: redzone-push-alerts
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check NFL games and send RedZone alerts
+        env:
+          SPORTS_CENTER_URL: ${{ secrets.SPORTS_CENTER_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SPORTS_CENTER_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing SPORTS_CENTER_URL or CRON_SECRET repository secrets."
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "$SPORTS_CENTER_URL/api/cron/redzone"

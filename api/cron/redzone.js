@@ -80,6 +80,33 @@ export default async function handler(req, res) {
       process.env.VAPID_PRIVATE_KEY
     );
 
+    // Manual test: POST /api/cron/redzone?test=1 sends one sample notification to every
+    // subscribed device. It still requires the bearer secret and writes no game state.
+    const testMode = new URL(req.url || '/', 'http://localhost').searchParams.get('test') === '1';
+    if (testMode) {
+      const subscriptions = await sql`SELECT endpoint, subscription FROM sports_push_subscriptions`;
+      const payload = JSON.stringify({
+        title: 'ELUERE SPORTS CENTER TEST',
+        body: 'Push notifications are working on this device.',
+        tag: `test-${Date.now()}`,
+        url: '/'
+      });
+      const results = await Promise.allSettled(subscriptions.map((row) =>
+        webpush.sendNotification(row.subscription, payload)
+      ));
+      let sent = 0;
+      for (let index = 0; index < results.length; index += 1) {
+        const result = results[index];
+        if (result.status === 'fulfilled') sent += 1;
+        else if ([404, 410].includes(result.reason?.statusCode)) {
+          await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+        } else {
+          console.error('Test push failed:', result.reason?.message || result.reason);
+        }
+      }
+      return res.status(200).json({ ok: true, test: true, subscribedDevices: subscriptions.length, sent });
+    }
+
     const date = todayPacific();
     const response = await fetch(
       `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${date}`,

@@ -55,6 +55,7 @@ iOS Home Screen web push requires a supported iOS version and the installed web 
 
 ## Test
 
+- Send a sample notification to every subscribed device: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/redzone?test=1"`. The response shows `subscribedDevices` and `sent`. Test mode records no game state, so it never uses up a real alert.
 - Use the workflow's Run workflow button to manually test the scanner.
 - The endpoint is `POST /api/cron/redzone`; it requires the `CRON_SECRET` bearer token.
 - Subscribe an iPhone from the installed Home Screen app first.

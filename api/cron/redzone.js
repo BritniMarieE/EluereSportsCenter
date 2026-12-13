@@ -1,0 +1,146 @@
+import { neon } from '@neondatabase/serverless';
+import webpush from 'web-push';
+
+const PRIORITY_TEAMS = new Set(['Seattle Seahawks', 'Houston Texans']);
+
+function todayPacific() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return value.year + value.month + value.day;
+}
+
+function isInsideRedZone(situation, offense) {
+  if (!situation || !offense) return false;
+  if (situation.isRedZone === true) return true;
+  const spot = String(situation.possessionText || situation.yardLineText || '');
+  const match = /^([A-Z]{2,4})\s+(\d+)$/.exec(spot);
+  if (match && match[1] !== offense.abbreviation && Number(match[2]) <= 20) return true;
+  const yardLine = Number(situation.yardLine);
+  return Number.isFinite(yardLine) && yardLine > 0 && yardLine <= 20;
+}
+
+async function ensureTables(sql) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sports_push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      subscription JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sports_redzone_state (
+      game_id TEXT PRIMARY KEY,
+      active BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  }
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized.' });
+  }
+  if (!process.env.DATABASE_URL || !process.env.VAPID_PUBLIC_KEY ||
+      !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) {
+    return res.status(503).json({ error: 'Push notification environment is incomplete.' });
+  }
+
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    await ensureTables(sql);
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT,
+      process.env.VAPID_PUBLIC_KEY,
+      process.env.VAPID_PRIVATE_KEY
+    );
+
+    const date = todayPacific();
+    const response = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${date}`,
+      { headers: { 'User-Agent': 'EluereSportsCenter/1.0' }, cache: 'no-store' }
+    );
+    if (!response.ok) throw new Error(`ESPN scoreboard returned HTTP ${response.status}`);
+    const scoreboard = await response.json();
+    const events = scoreboard.events || [];
+    const subscriptions = await sql`SELECT endpoint, subscription FROM sports_push_subscriptions`;
+    const existing = await sql`SELECT game_id, active FROM sports_redzone_state`;
+    const stateByGame = new Map(existing.map((row) => [String(row.game_id), row.active]));
+    const activeIds = new Set();
+    let alertsSent = 0;
+
+    for (const event of events) {
+      const competition = event.competitions?.[0];
+      const status = competition?.status?.type || event.status?.type || {};
+      const teams = (competition?.competitors || []).map((competitor) => ({
+        id: String(competitor.id || competitor.team?.id || ''),
+        name: competitor.team?.displayName || competitor.team?.name || 'Unknown',
+        abbreviation: competitor.team?.abbreviation || '',
+        score: competitor.score ?? '—'
+      }));
+      const situation = competition?.situation;
+      const possessionId = String(situation?.possession?.id || situation?.possession || '');
+      const offense = teams.find((team) => team.id === possessionId);
+      const inside = status.state === 'in' && isInsideRedZone(situation, offense);
+      const gameId = String(event.id);
+      activeIds.add(gameId);
+
+      if (inside && stateByGame.get(gameId) !== true) {
+        const opponent = teams.find((team) => team.id !== possessionId);
+        const priority = teams.some((team) => PRIORITY_TEAMS.has(team.name));
+        const title = priority
+          ? `${teams.find((team) => PRIORITY_TEAMS.has(team.name))?.name.toUpperCase()} RED ZONE`
+          : 'NFL RED ZONE ALERT';
+        const score = teams.map((team) => `${team.abbreviation} ${team.score}`).join(' · ');
+        const body = `${offense.abbreviation} has the ball inside the 20 vs ${opponent?.abbreviation || 'opponent'}. ${score}`;
+        const payload = JSON.stringify({
+          title,
+          body,
+          tag: `redzone-${gameId}`,
+          url: '/'
+        });
+
+        const results = await Promise.allSettled(subscriptions.map((row) =>
+          webpush.sendNotification(row.subscription, payload)
+        ));
+        for (let index = 0; index < results.length; index += 1) {
+          const result = results[index];
+          if (result.status === 'fulfilled') alertsSent += 1;
+          else if ([404, 410].includes(result.reason?.statusCode)) {
+            await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+          } else {
+            console.error('Push delivery failed:', result.reason?.message || result.reason);
+          }
+        }
+      }
+
+      await sql`
+        INSERT INTO sports_redzone_state (game_id, active, updated_at)
+        VALUES (${gameId}, ${inside}, NOW())
+        ON CONFLICT (game_id) DO UPDATE
+        SET active = EXCLUDED.active, updated_at = NOW()
+      `;
+    }
+
+    // Reset stale game states so a later drive in the same game can alert again.
+    for (const row of existing) {
+      if (!activeIds.has(String(row.game_id))) {
+        await sql`
+          UPDATE sports_redzone_state SET active = FALSE, updated_at = NOW()
+          WHERE game_id = ${String(row.game_id)}
+        `;
+      }
+    }
+
+    return res.status(200).json({ ok: true, gamesChecked: events.length, alertsSent });
+  } catch (error) {
+    console.error('RedZone scan failed:', error);
+    return res.status(500).json({ error: 'RedZone scan failed.' });
+  }
+}

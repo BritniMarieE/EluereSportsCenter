@@ -42,6 +42,12 @@ async function ensureTables(sql) {
       sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sports_final_alerts (
+      game_id TEXT PRIMARY KEY,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
 }
 
 export default async function handler(req, res) {
@@ -176,6 +182,135 @@ export default async function handler(req, res) {
         ON CONFLICT (game_id) DO UPDATE
         SET active = EXCLUDED.active, updated_at = NOW()
       `;
+    }
+
+
+    // College football and NBA: favorite-team pregame reminders and final scores only.
+    const scheduledSports = [
+      {
+        key: 'cfb',
+        label: 'TEXAS LONGHORNS',
+        url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${date}`,
+        favorites: new Set(['Texas Longhorns']),
+        pregameWord: 'KICKOFF'
+      },
+      {
+        key: 'nba',
+        label: 'NBA',
+        url: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${date}`,
+        favorites: new Set(['San Antonio Spurs', 'Portland Trail Blazers']),
+        pregameWord: 'TIP-OFF'
+      }
+    ];
+    const finalRows = await sql`SELECT game_id FROM sports_final_alerts`;
+    const finalSent = new Set(finalRows.map((row) => String(row.game_id)));
+
+    for (const sport of scheduledSports) {
+      const sportResponse = await fetch(sport.url, {
+        headers: { 'User-Agent': 'EluereSportsCenter/1.0' },
+        cache: 'no-store'
+      });
+      if (!sportResponse.ok) {
+        throw new Error(`${sport.key} scoreboard returned HTTP ${sportResponse.status}`);
+      }
+      const sportScoreboard = await sportResponse.json();
+      for (const event of sportScoreboard.events || []) {
+        const competition = event.competitions?.[0];
+        const status = competition?.status?.type || event.status?.type || {};
+        const teams = (competition?.competitors || []).map((competitor) => ({
+          name: competitor.team?.displayName || competitor.team?.name || 'Unknown',
+          abbreviation: competitor.team?.abbreviation || '',
+          score: competitor.score ?? '—',
+          winner: competitor.winner === true
+        }));
+        const favoriteTeams = teams.filter((team) => sport.favorites.has(team.name));
+        if (!favoriteTeams.length) continue;
+
+        const gameKey = `${sport.key}:${event.id}`;
+        const kickoff = Date.parse(event.date || competition?.date || '');
+        const minutesToStart = (kickoff - Date.now()) / 60000;
+
+        if (status.state === 'pre' && Number.isFinite(kickoff) &&
+            minutesToStart > 55 && minutesToStart <= 65 &&
+            !pregameSent.has(gameKey)) {
+          const startLabel = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Los_Angeles',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short'
+          }).format(new Date(kickoff));
+          const matchup = teams.map((team) => team.name).join(' vs ');
+          const title = favoriteTeams.length === 1
+            ? `${favoriteTeams[0].name.toUpperCase()} ${sport.pregameWord} IN 1 HOUR`
+            : `YOUR TEAMS ${sport.pregameWord} IN 1 HOUR`;
+          const payload = JSON.stringify({
+            title,
+            body: `${matchup} · ${sport.pregameWord === 'KICKOFF' ? 'Kickoff' : 'Tip-off'} at ${startLabel}`,
+            tag: `pregame-${gameKey}`,
+            url: '/'
+          });
+          const results = await Promise.allSettled(subscriptions.map((row) =>
+            webpush.sendNotification(row.subscription, payload)
+          ));
+          let delivered = false;
+          for (let index = 0; index < results.length; index += 1) {
+            const result = results[index];
+            if (result.status === 'fulfilled') {
+              alertsSent += 1;
+              delivered = true;
+            } else if ([404, 410].includes(result.reason?.statusCode)) {
+              await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+            } else {
+              console.error('Scheduled pregame push failed:', result.reason?.message || result.reason);
+            }
+          }
+          if (delivered) {
+            await sql`
+              INSERT INTO sports_pregame_alerts (game_id) VALUES (${gameKey})
+              ON CONFLICT (game_id) DO NOTHING
+            `;
+            pregameSent.add(gameKey);
+          }
+        }
+
+        const isFinal = status.state === 'post' &&
+          (status.completed === true || event.status?.type?.completed === true);
+        if (isFinal && !finalSent.has(gameKey)) {
+          const scoreLine = teams.map((team) => `${team.name} ${team.score}`).join(' · ');
+          const winner = teams.find((team) => team.winner);
+          const title = favoriteTeams.length === 1
+            ? `${favoriteTeams[0].name.toUpperCase()} FINAL`
+            : `YOUR TEAMS FINAL`;
+          const payload = JSON.stringify({
+            title,
+            body: `${scoreLine}${winner ? ` · ${winner.name} win` : ''}`,
+            tag: `final-${gameKey}`,
+            url: '/'
+          });
+          const results = await Promise.allSettled(subscriptions.map((row) =>
+            webpush.sendNotification(row.subscription, payload)
+          ));
+          let delivered = false;
+          for (let index = 0; index < results.length; index += 1) {
+            const result = results[index];
+            if (result.status === 'fulfilled') {
+              alertsSent += 1;
+              delivered = true;
+            } else if ([404, 410].includes(result.reason?.statusCode)) {
+              await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
+            } else {
+              console.error('Scheduled final-score push failed:', result.reason?.message || result.reason);
+            }
+          }
+          if (delivered) {
+            await sql`
+              INSERT INTO sports_final_alerts (game_id) VALUES (${gameKey})
+              ON CONFLICT (game_id) DO NOTHING
+            `;
+            finalSent.add(gameKey);
+          }
+        }
+      }
     }
 
     // Reset stale game states so a later drive in the same game can alert again.

@@ -4,6 +4,7 @@
 
 - RedZone detection across **all NFL games**.
 - Seahawks and Texans alerts are labeled as priority notifications.
+- One-hour pregame push notifications for Seahawks and Texans games, sent once per game.
 - RedZone status appears in today's game cards, the individual team game buttons, and the My Teams tiles.
 - iPhone push notifications are sent on a new RedZone entry, not on every five-minute scan.
 - Notifications can arrive while the Sports Center is closed, once the app and server-side settings are configured.
@@ -18,7 +19,7 @@ Create a Neon Postgres database (or use an existing database) and add these vari
 - `VAPID_SUBJECT`: a contact URI such as `mailto:you@example.com`.
 - `CRON_SECRET`: a long random secret shared with the GitHub Actions workflow.
 
-The API creates its two database tables automatically on first use.
+The API creates its database tables automatically on first use, including the one-time pregame alert ledger.
 
 ### Generate VAPID keys
 
@@ -38,7 +39,7 @@ In the repository's Settings → Secrets and variables → Actions, add:
 - `SPORTS_CENTER_URL`: the deployed site origin, for example `https://your-project.vercel.app` (no trailing slash).
 - `CRON_SECRET`: exactly the same value configured in Vercel.
 
-The workflow `.github/workflows/redzone-push.yml` checks the NFL scoreboard every five minutes and calls the protected Vercel endpoint. GitHub Actions must be enabled for the repository. Scheduled workflow execution can be delayed by GitHub.
+The workflow `.github/workflows/redzone-push.yml` checks the NFL scoreboard every five minutes and calls the protected Vercel endpoint. It sends a pregame notification when a Seahawks or Texans kickoff is 55–65 minutes away, then records that game so it is not sent twice. RedZone alerts are also sent on a new entry into the RedZone. GitHub Actions must be enabled for the repository. Scheduled workflow execution can be delayed by GitHub.
 
 ## Enable on iPhone
 
@@ -55,7 +56,8 @@ iOS Home Screen web push requires a supported iOS version and the installed web 
 - Use the workflow's Run workflow button to manually test the scanner.
 - The endpoint is `POST /api/cron/redzone`; it requires the `CRON_SECRET` bearer token.
 - Subscribe an iPhone from the installed Home Screen app first.
-- A real NFL RedZone entry is required for an end-to-end delivery test. The scanner does not send test alerts for games that are not in the RedZone.
+- A real NFL RedZone entry is required for an end-to-end RedZone delivery test.
+- A Seahawks or Texans game within the one-hour pregame window is required for an end-to-end kickoff alert test.
 
 ## Security notes
 

@@ -17,6 +17,8 @@ jobs:
       - name: Check server and service-worker JavaScript
         run: |
           node --check api/push/subscribe.js
+          node --check api/push/test.js
+          node --check api/push/health.js
           node --check api/cron/redzone.js
           node --check sw.js
           node --check scripts/generate-vapid-keys.mjs

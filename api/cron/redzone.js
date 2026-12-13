@@ -114,20 +114,26 @@ export default async function handler(req, res) {
         const results = await Promise.allSettled(subscriptions.map((row) =>
           webpush.sendNotification(row.subscription, payload)
         ));
+        let pregameDelivered = false;
         for (let index = 0; index < results.length; index += 1) {
           const result = results[index];
-          if (result.status === 'fulfilled') alertsSent += 1;
-          else if ([404, 410].includes(result.reason?.statusCode)) {
+          if (result.status === 'fulfilled') {
+            alertsSent += 1;
+            pregameDelivered = true;
+          } else if ([404, 410].includes(result.reason?.statusCode)) {
             await sql`DELETE FROM sports_push_subscriptions WHERE endpoint = ${subscriptions[index].endpoint}`;
           } else {
             console.error('Pregame push delivery failed:', result.reason?.message || result.reason);
           }
         }
-        await sql`
-          INSERT INTO sports_pregame_alerts (game_id) VALUES (${String(event.id)})
-          ON CONFLICT (game_id) DO NOTHING
-        `;
-        pregameSent.add(String(event.id));
+        // Do not consume the one-time alert until at least one subscribed device receives it.
+        if (pregameDelivered) {
+          await sql`
+            INSERT INTO sports_pregame_alerts (game_id) VALUES (${String(event.id)})
+            ON CONFLICT (game_id) DO NOTHING
+          `;
+          pregameSent.add(String(event.id));
+        }
       }
       const possessionId = String(situation?.possession?.id || situation?.possession || '');
       const offense = teams.find((team) => team.id === possessionId);

@@ -1,0 +1,64 @@
+# Eluere Sports Center — NFL RedZone Push Alerts
+
+## What this adds
+
+- RedZone detection across **all NFL games**.
+- Seahawks and Texans alerts are labeled as priority notifications.
+- RedZone status appears in today's game cards, the individual team game buttons, and the My Teams tiles.
+- iPhone push notifications are sent on a new RedZone entry, not on every five-minute scan.
+- Notifications can arrive while the Sports Center is closed, once the app and server-side settings are configured.
+
+## Required Vercel environment variables
+
+Create a Neon Postgres database (or use an existing database) and add these variables to the Vercel project:
+
+- `DATABASE_URL`: Neon pooled connection string.
+- `VAPID_PUBLIC_KEY`: generated public VAPID key.
+- `VAPID_PRIVATE_KEY`: generated private VAPID key. Keep this secret.
+- `VAPID_SUBJECT`: a contact URI such as `mailto:you@example.com`.
+- `CRON_SECRET`: a long random secret shared with the GitHub Actions workflow.
+
+The API creates its two database tables automatically on first use.
+
+### Generate VAPID keys
+
+Run:
+
+```sh
+npm install
+npm run generate-vapid-keys
+```
+
+Copy the printed values into Vercel environment variables. Do not commit the private key.
+
+## Required GitHub Actions secrets
+
+In the repository's Settings → Secrets and variables → Actions, add:
+
+- `SPORTS_CENTER_URL`: the deployed site origin, for example `https://your-project.vercel.app` (no trailing slash).
+- `CRON_SECRET`: exactly the same value configured in Vercel.
+
+The workflow `.github/workflows/redzone-push.yml` checks the NFL scoreboard every five minutes and calls the protected Vercel endpoint. GitHub Actions must be enabled for the repository. Scheduled workflow execution can be delayed by GitHub.
+
+## Enable on iPhone
+
+1. Deploy the branch to the Sports Center's Vercel project after adding the environment variables.
+2. Open the deployed site in Safari.
+3. Use Share → Add to Home Screen.
+4. Open Eluere Sports Center from its new Home Screen icon.
+5. Tap **ENABLE REDZONE ALERTS** and allow notifications.
+
+iOS Home Screen web push requires a supported iOS version and the installed web app to be opened from its Home Screen icon. Safari permission must be allowed.
+
+## Test
+
+- Use the workflow's Run workflow button to manually test the scanner.
+- The endpoint is `POST /api/cron/redzone`; it requires the `CRON_SECRET` bearer token.
+- Subscribe an iPhone from the installed Home Screen app first.
+- A real NFL RedZone entry is required for an end-to-end delivery test. The scanner does not send test alerts for games that are not in the RedZone.
+
+## Security notes
+
+- Never commit `DATABASE_URL`, `VAPID_PRIVATE_KEY`, or `CRON_SECRET`.
+- The cron endpoint rejects requests without the bearer secret.
+- Expired push subscriptions are removed automatically after a 404/410 delivery response.

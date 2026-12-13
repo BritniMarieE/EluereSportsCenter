@@ -302,8 +302,6 @@ export default async function handler(req, res) {
         pregameWord: 'TIP-OFF'
       }
     ];
-    const finalRows = await sql`SELECT game_id FROM sports_final_alerts`;
-    const finalSent = new Set(finalRows.map((row) => String(row.game_id)));
 
     for (const sport of scheduledSports) {
       const sportResponse = await fetch(sport.url, {

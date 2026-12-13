@@ -1085,7 +1085,7 @@ function b64bytes(value){
   var pad='='.repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,'+').replace(/_/g,'/'));
   var out=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;
 }
-async async function setupPush(){
+async function setupPush(){
   var btn=$('pushSetup');if(!btn)return;
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
     btn.textContent='PUSH NOT SUPPORTED';btn.disabled=true;return;

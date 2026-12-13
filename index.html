@@ -855,9 +855,10 @@ function parseLiveSummary(j,g){
   return{teams:lines,players:players,out:out,scoring:scoring,homeProb:isNaN(home)?null:home,awayProb:isNaN(away)?null:away};
 }
 function renderGameDetail(){
-  var page=$('game-detail'),home=$('home-main'),body=$('game-detail-body');
+  var page=$('game-detail'),home=$('home-main'),body=$('game-detail-body'),teamPage=$('team-detail');
   if(!page||!home||!body)return;
-  if(!GAME_DETAIL.id){page.style.display='none';home.style.display='';return}
+  if(!GAME_DETAIL.id){page.style.display='none';home.style.display=TEAM_DETAIL&&TEAM_DETAIL.name?'none':'';return}
+  if(teamPage)teamPage.style.display='none';
   var g=all().filter(function(x){return String(x.id)===String(GAME_DETAIL.id)})[0];
   if(!g){body.innerHTML='<div class="empty">Game details are unavailable.</div>';page.style.display='block';home.style.display='none';return}
   home.style.display='none';page.style.display='block';

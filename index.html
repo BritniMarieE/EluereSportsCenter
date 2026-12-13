@@ -523,10 +523,10 @@ function offenseInside20(g){
   var inside=si.rz;
   if(!inside){var m=/^([A-Z]{2,4})\s+(\d+)$/.exec(si.spot);if(m&&m[1]!==off.abbr&&Number(m[2])<=20)inside=true}
   return inside?off:null}
-function redZone(g){ /* returns reason text or null */
+function redZone(g){ /* NFL: any game with a team inside the opponent 20; NBA: favorite-team clutch time */
   if(g.state!=='in'||(g.lg!=='nfl'&&g.lg!=='nba'))return null;
+  if(g.lg==='nfl'){var o=offenseInside20(g);if(o)return o.abbr+' inside the 20'+(g.sit.dd?' · '+g.sit.dd:'');return null}
   if(!g.teams.some(function(t){return rzTeam(g,t)}))return null;
-  if(g.lg==='nfl'){var o=offenseInside20(g);if(o)return o.abbr+' inside the 20'+(g.sit.dd?' · '+g.sit.dd:'')}
   if(crunch(g))return 'Crunch time · '+Math.abs(Number(g.teams[0].score)-Number(g.teams[1].score))+'-pt game';
   return null}
 function timeLeft(g){var q=g.period>4?(g.period===5?'OT':(g.period-4)+'OT'):'Q'+g.period;return (g.dclock?g.dclock+' ':'')+q}
@@ -1084,7 +1084,7 @@ function b64bytes(value){
   var pad='='.repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,'+').replace(/_/g,'/'));
   var out=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;
 }
-async function setupPush(){
+async async function setupPush(){
   var btn=$('pushSetup');if(!btn)return;
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
     btn.textContent='PUSH NOT SUPPORTED';btn.disabled=true;return;

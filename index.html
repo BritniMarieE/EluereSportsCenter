@@ -7,7 +7,8 @@
 <!-- Spurs branding: browser tab + Safari Add to Home Screen -->
 <link rel="icon" type="image/png" sizes="500x500" href="https://a.espncdn.com/i/teamlogos/nba/500/sa.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://a.espncdn.com/i/teamlogos/nba/500/sa.png">
-<meta name="apple-mobile-web-app-title" content="Eluere Sports">\n<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Eluere Sports">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#08090b">
 
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -896,7 +897,7 @@ function liveGameMarkup(g){
       probability='<div class="live-prob"><span>'+esc(t0.abbr||t0.short)+' '+(p0==null?'—':Math.round(p0)+'%')+'</span><div class="live-prob-track"><span style="width:'+(p0==null?50:Math.max(0,Math.min(100,p0)))+'%"></span><span style="width:'+(p1==null?50:Math.max(0,Math.min(100,p1)))+'%"></span></div><span>'+esc(t1.abbr||t1.short)+' '+(p1==null?'—':Math.round(p1)+'%')+'</span></div>';
     }else probability='<div class="live-prob">WIN PROBABILITY —</div>';
   }
-  return '<div class="live-game'+(red?' rz':'')+'">'+head+body+
+  return '<div class="live-game'+(rz?' rz':'')+'">'+head+body+
     '<div class="live-detail-grid"><div class="live-panel"><h3>SCORE BY QUARTER</h3>'+quarter+'</div><div class="live-panel"><h3>TEAM STATS</h3><div class="live-stats">'+stats+'</div>'+probability+'</div>'+
     '<div class="live-panel"><h3>TOP PERFORMERS · '+(g.lg==='nba'?'PTS / REB / AST':'PASSER / RUSHER / RECEIVER')+'</h3>'+players+'</div>'+
     '<div class="live-panel"><h3>SCORING SUMMARY · NEWEST FIRST</h3><div class="live-scoring">'+scoring+'</div></div></div></div>';

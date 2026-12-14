@@ -307,12 +307,12 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 .team-detail-results:first-of-type{border-top:0}
 @media(max-width:620px){.tile.team-card{min-height:122px}.team-detail-page{padding:10px}.team-detail-head img{width:46px;height:46px}.team-detail-head h2{font-size:21px}}
 
-</style>
+ .today-feature{background:linear-gradient(145deg,#202428,#0d0e10 65%);border:2px solid var(--silver);border-radius:8px;padding:10px;margin:0 0 9px}.today-feature-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}.today-feature-tabs button{font-size:13px;padding:5px 10px;border-radius:6px}.today-feature-tabs button.on{background:var(--silver);color:#0b0c0d}.today-snapshot{display:grid;grid-template-columns:1fr 1fr;gap:8px}.today-snapshot-team{background:#0b0c0e;border:1px solid var(--edge);border-radius:6px;padding:10px;min-width:0}.today-snapshot-team h3{font:500 15px Oswald,sans-serif;color:var(--silver2);letter-spacing:.06em;margin-bottom:5px}.today-snapshot-team .record{font:700 27px Oswald,sans-serif;color:var(--silver2)}.today-snapshot-team p{font-size:12px;color:var(--silver);margin-top:4px;line-height:1.45}.today-feature-title{font:500 14px Oswald,sans-serif;color:var(--silver);letter-spacing:.1em;margin-bottom:7px}@media(max-width:700px){.today-snapshot{grid-template-columns:1fr}}\n</style>
 </head>
 <body>
 <header>
   <img src="https://a.espncdn.com/i/teamlogos/nba/500/sa.png" alt="Spurs" onerror="this.style.display='none'">
-  <div class="brand"><h1>ELUERE SPORTS CENTER</h1><p>GO SPURS GO · SAN ANTONIO</p></div>
+  <div class="brand"><h1>ELUERE SPORTS CENTER</h1><p>GO SPURS GO · SAN ANTONIO</p></div><div class="push-controls" aria-label="Push notification settings"><button type="button" class="push-setup push-test" id="pushTest" hidden>TEST ALERT</button><button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button></div>
 
 </header>
 
@@ -324,7 +324,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
     <section id="favs"><h2 id="favsH">MY TEAMS</h2><div class="tiles" id="tiles"><div class="empty">Loading…</div></div></section>
     <section id="main-sec">
       <div class="split">
-        <div class="half"><h2>TODAY'S GAMES</h2><div class="section-filters" id="todayFilters"></div><div class="scroll" id="todayBody"><div class="empty">Loading games…</div></div></div>
+        <div class="half"><h2>TODAY'S GAMES</h2><div id="todayFeature"></div><div class="section-filters" id="todayFilters"></div><div class="scroll" id="todayBody"><div class="empty">Loading games…</div></div></div>
         <div class="half"><h2>UPCOMING 7 DAYS</h2><div class="section-filters" id="upFilters"></div><div class="scroll" id="upBody"><div class="empty">Loading games…</div></div></div>
       </div>
     </section>
@@ -345,12 +345,7 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
   <div id="game-detail-body"><div class="empty">Loading game details…</div></div>
 </section>
 
-<footer id="foot">
-  <div class="push-controls" aria-label="Push notification settings">
-    <button type="button" class="push-setup push-test" id="pushTest" hidden>TEST ALERT</button>
-    <button type="button" class="push-setup" id="pushSetup">ENABLE SPORTS ALERTS</button>
-  </div>
-</footer>
+<footer id="foot"><div id="footMeta"></div></footer>
 
 <script>
 (function(){
@@ -375,7 +370,7 @@ var FAV_LIST=[ /* order = priority; Spurs always first. First CORE entries drive
 var CORE=5;
 var S={lg:'all',todayLg:'nba',upLg:'nba',std:'nba',stand:{},fav:false,data:{},sched:null,upd:null,streams:null,streamT:0};
 var LIVE_TEAMS=[{name:'Houston Texans',short:'TEXANS',lg:'nfl'},{name:'Seattle Seahawks',short:'SEAHAWKS',lg:'nfl'},{name:'Portland Trail Blazers',short:'BLAZERS',lg:'nba'},{name:'Texas Longhorns',short:'LONGHORNS',lg:'cfb'}];
-var LIVE_UI={initialized:false,view:'grid',selectedId:null};
+var LIVE_UI={initialized:false,view:'grid',selectedId:null};var TODAY_FEATURE={id:null,view:'live'};
 var GAME_DETAIL={id:null};
 var LIVE_SUM={byId:Object.create(null)};
 var $=function(i){return document.getElementById(i)};
@@ -698,7 +693,7 @@ function render(){
   var source=all();
   var tg=source.filter(function(x){return dk(x.date)===today&&(S.todayLg==='all'||x.lg===S.todayLg)}).sort(byLgSoon);
   var up=source.filter(function(x){var d=dk(x.date);return x.state==='pre'&&d>today&&d<=end&&(S.upLg==='all'||x.lg===S.upLg)}).sort(byGrpSoon);
-  $('todayBody').innerHTML=eh+(loaded?lgList(tg,'No '+(S.todayLg==='all'?'':LBL[S.todayLg]+' ')+'games today.'):'<div class="empty">Loading games…</div>');
+  $('todayBody').innerHTML=eh+(loaded?lgList(tg,'No '+(S.todayLg==='all'?'':LBL[S.todayLg]+' ')+'games today.'):'<div class="empty">Loading games…</div>');renderTodayFeature(gamesToday());
   $('upBody').innerHTML=loaded?list(up,true,'No '+(S.upLg==='all'?'':LBL[S.upLg]+' ')+'games in the next 7 days.'):'<div class="empty">Loading games…</div>';
   renderSpot();renderTiles();renderStandings();renderFoot();renderGameDetail();
 }
@@ -774,7 +769,7 @@ function needLiveSummary(g){
     return d;
   }).then(function(d){c.d=d;c.err=''})
     .catch(function(e){c.err=e.message})
-    .then(function(){c.t=Date.now();c.busy=false;renderTiles();renderGameDetail()});
+    .then(function(){c.t=Date.now();c.busy=false;renderTiles();renderTodayFeature(gamesToday());renderGameDetail()});
 }
 function parseLiveSummary(j,g){
   var hc=((j.header&&j.header.competitions)||[])[0]||{},comps=hc.competitors||[],bx=(j.boxscore&&j.boxscore.teams)||[];
@@ -937,6 +932,22 @@ function liveGameMarkup(g){
     '<div class="live-panel"><h3>TOP PERFORMERS · '+(g.lg==='nba'?'PTS / REB / AST':'PASSER / RUSHER / RECEIVER')+'</h3>'+players+'</div>'+
     '<div class="live-panel"><h3>SCORING SUMMARY · NEWEST FIRST</h3><div class="live-scoring">'+scoring+'</div></div></div></div>';
 }
+function todaySnapshotTeam(t,g){
+  var lg=g.lg==='nba'?'nba':g.lg==='nfl'?'nfl':'cfb',cache=TEAM_DETAIL.cache[lg+':'+t.id]||null,standing='';
+  var tables=S.stand[lg];if(tables&&tables.confs)tables.confs.forEach(function(c){var ix=c.teams.findIndex(function(x){return x.name===t.name||x.name.indexOf(t.name)>-1||t.name.indexOf(x.name)>-1});if(ix>=0)standing=c.full+' · '+(ix+1)+' of '+c.teams.length});
+  var last=cache&&cache.last5&&cache.last5.length?cache.last5.slice(0,5).map(function(x){return '<p><b class="'+(x.win?'W':'L')+'">'+(x.win?'W':'L')+'</b> '+esc(x.opponent)+' · '+esc(x.score)+'</p>'}).join(''):'<p>Recent results will appear as team data becomes available.</p>';
+  return '<div class="today-snapshot-team"><h3>'+esc(t.name)+'</h3><div class="record">'+esc((cache&&cache.record)||t.rec||'Record unavailable')+'</div>'+(standing?'<p>'+esc(standing)+'</p>':'')+(cache&&cache.streak?'<p>Streak: '+esc(cache.streak)+'</p>':'')+'<p>Season results</p>'+last+'</div>';
+}
+function renderTodayFeature(games){
+  var el=$('todayFeature');if(!el)return;
+  var live=(games||[]).filter(function(g){return g.state==='in'}).sort(byLiveOrder),g=live[0];
+  if(!g){el.innerHTML='';TODAY_FEATURE.id=null;TODAY_FEATURE.view='live';return}
+  if(TODAY_FEATURE.id!==g.id){TODAY_FEATURE.id=g.id;TODAY_FEATURE.view='live'}
+  var tabs='<div class="today-feature-tabs"><button type="button" data-today-feature-view="live" class="'+(TODAY_FEATURE.view==='live'?'on':'')+'">LIVE SCORE</button><button type="button" data-today-feature-view="snapshot" class="'+(TODAY_FEATURE.view==='snapshot'?'on':'')+'">SEASON SNAPSHOT</button></div>';
+  var body=TODAY_FEATURE.view==='live'?liveGameMarkup(g):'<div class="today-feature-title">SEASON SNAPSHOT · '+esc(g.detail||'TODAY')+'</div><div class="today-snapshot">'+g.teams.map(function(t){return todaySnapshotTeam(t,g)}).join('')+'</div>';
+  el.innerHTML='<div class="today-feature">'+tabs+body+'</div>';
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-today-feature-view]');if(!b)return;TODAY_FEATURE.view=b.getAttribute('data-today-feature-view');renderTodayFeature(gamesToday())});
 function todayControls(state){
   var h='<div class="live-tabs">';
   state.today.forEach(function(g){var f=liveTeamFor(g),rz=g.lg==='nfl'&&!!redZone(g);h+='<button type="button" data-today-select="'+esc(g.id)+'" class="'+(LIVE_UI.selectedId===g.id?'on':'')+(rz?' rz-alert':'')+'">'+esc(f.short)+(rz?' · REDZONE':'')+'</button>'});
@@ -1155,7 +1166,7 @@ function gameStats(g){
 function renderFoot(){
   var h=LEAGUES.map(function(L){var d=S.data[L.id];
     return '<span class="chip'+(d&&!d.ok?' bad':'')+'">'+L.label+(d?(d.ok?' ok':' error'):' loading')+'</span>'}).join('');
-  $('foot').innerHTML=h+'<span>Updated '+(S.upd?S.upd.toLocaleTimeString('en-US',{timeZone:TZ}):'…')+' PT · auto-refresh every 60s · data: ESPN · streams: liveleagues.st</span>';
+  var meta=$('footMeta');if(meta)meta.innerHTML=h+'<span>Updated '+(S.upd?S.upd.toLocaleTimeString('en-US',{timeZone:TZ}):'…')+' PT · auto-refresh every 60s · data: ESPN · streams: liveleagues.st</span>';
 }
 function tick(){
   var n=new Date();

@@ -1071,7 +1071,7 @@ async function loadTeamDetail(lg,id,name,silent){
       homeAway:done.length?'Home '+split(home)+' · Away '+split(away):'',last5:last5,upcoming:upcoming,opponentRecord:opponentRecord||'',
       averages:scoredN?'For '+(scored/scoredN).toFixed(1)+' · Against '+(allowed/scoredN).toFixed(1)+' per game':''};
   }catch(e){TEAM_DETAIL.cache[key]=null}
-  TEAM_DETAIL.loading=false;if(!silent)renderTeamDetail();else renderTodayFeature(gamesToday());
+  TEAM_DETAIL.loading=false;if(!silent)renderTeamDetail();else renderMyTeamsLive();
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-team-home]')){TEAM_DETAIL.name=null;TEAM_DETAIL.teamId=null;renderTeamDetail()}});
 /* ---- Spurs live game stats (ESPN game summary) ---- */

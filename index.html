@@ -307,7 +307,10 @@ a.watch.lg{font-size:18px;padding:4px 14px;margin-top:8px}
 .team-detail-results:first-of-type{border-top:0}
 @media(max-width:620px){.tile.team-card{min-height:122px}.team-detail-page{padding:10px}.team-detail-head img{width:46px;height:46px}.team-detail-head h2{font-size:21px}}
 
- .today-feature{background:linear-gradient(145deg,#202428,#0d0e10 65%);border:2px solid var(--silver);border-radius:8px;padding:10px;margin:0 0 9px}.today-feature-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}.today-feature-tabs button{font-size:13px;padding:5px 10px;border-radius:6px}.today-feature-tabs button.on{background:var(--silver);color:#0b0c0d}.today-snapshot{display:grid;grid-template-columns:1fr 1fr;gap:8px}.today-snapshot-team{background:#0b0c0e;border:1px solid var(--edge);border-radius:6px;padding:10px;min-width:0}.today-snapshot-team h3{font:500 15px Oswald,sans-serif;color:var(--silver2);letter-spacing:.06em;margin-bottom:5px}.today-snapshot-team .record{font:700 27px Oswald,sans-serif;color:var(--silver2)}.today-snapshot-team p{font-size:12px;color:var(--silver);margin-top:4px;line-height:1.45}.today-feature-title{font:500 14px Oswald,sans-serif;color:var(--silver);letter-spacing:.1em;margin-bottom:7px}@media(max-width:700px){.today-snapshot{grid-template-columns:1fr}}\n</style>
+ .today-feature{background:linear-gradient(145deg,#202428,#0d0e10 65%);border:2px solid var(--silver);border-radius:8px;padding:10px;margin:0 0 9px}.today-feature-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}.today-feature-tabs button{font-size:13px;padding:5px 10px;border-radius:6px}.today-feature-tabs button.on{background:var(--silver);color:#0b0c0d}.today-snapshot{display:grid;grid-template-columns:1fr 1fr;gap:8px}.today-snapshot-team{background:#0b0c0e;border:1px solid var(--edge);border-radius:6px;padding:10px;min-width:0}.today-snapshot-team h3{font:500 15px Oswald,sans-serif;color:var(--silver2);letter-spacing:.06em;margin-bottom:5px}.today-snapshot-team .record{font:700 27px Oswald,sans-serif;color:var(--silver2)}.today-snapshot-team p{font-size:12px;color:var(--silver);margin-top:4px;line-height:1.45}.today-feature-title{font:500 14px Oswald,sans-serif;color:var(--silver);letter-spacing:.1em;margin-bottom:7px}@media(max-width:700px){.today-snapshot{grid-template-columns:1fr}}
+.today-feature .live-game{padding:8px}.today-feature .live-detail-grid{grid-template-columns:1fr}.today-feature .live-game-head{gap:6px}.today-feature .live-side{gap:6px}.today-feature .live-side img{width:40px;height:40px}
+@media(max-width:700px){header{flex-wrap:wrap;gap:8px}.push-controls{width:100%;justify-content:flex-end}.today-feature .live-detail-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <header>
@@ -947,7 +950,7 @@ function renderTodayFeature(games){
   var body=TODAY_FEATURE.view==='live'?liveGameMarkup(g):'<div class="today-feature-title">SEASON SNAPSHOT · '+esc(g.detail||'TODAY')+'</div><div class="today-snapshot">'+g.teams.map(function(t){return todaySnapshotTeam(t,g)}).join('')+'</div>';
   el.innerHTML='<div class="today-feature">'+tabs+body+'</div>';
 }
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-today-feature-view]');if(!b)return;TODAY_FEATURE.view=b.getAttribute('data-today-feature-view');renderTodayFeature(gamesToday())});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-today-feature-view]');if(!b)return;TODAY_FEATURE.view=b.getAttribute('data-today-feature-view');var games=gamesToday(),g=games.filter(function(x){return x.state==='in'}).sort(byLiveOrder)[0];if(TODAY_FEATURE.view==='snapshot'&&g)g.teams.forEach(function(t){var lg=g.lg==='nba'?'nba':g.lg==='nfl'?'nfl':'cfb';if(!TEAM_DETAIL.cache[lg+':'+t.id])loadTeamDetail(lg,t.id,t.name,true)});renderTodayFeature(games)});
 function todayControls(state){
   var h='<div class="live-tabs">';
   state.today.forEach(function(g){var f=liveTeamFor(g),rz=g.lg==='nfl'&&!!redZone(g);h+='<button type="button" data-today-select="'+esc(g.id)+'" class="'+(LIVE_UI.selectedId===g.id?'on':'')+(rz?' rz-alert':'')+'">'+esc(f.short)+(rz?' · REDZONE':'')+'</button>'});
@@ -1040,9 +1043,9 @@ function renderTeamDetail(){
   if(!data&&!TEAM_DETAIL.loading)html+='<p class="muted">Team details are unavailable from the current data feed.</p>';
   body.innerHTML=html;
 }
-async function loadTeamDetail(lg,id,name){
-  var key=lg+':'+id,old=TEAM_DETAIL.cache[key];if(old&&Date.now()-old.t<300000){TEAM_DETAIL.loading=false;renderTeamDetail();return}
-  TEAM_DETAIL.loading=true;renderTeamDetail();
+async function loadTeamDetail(lg,id,name,silent){
+  var key=lg+':'+id,old=TEAM_DETAIL.cache[key];if(old&&Date.now()-old.t<300000){TEAM_DETAIL.loading=false;if(!silent)renderTeamDetail();return}
+  TEAM_DETAIL.loading=true;if(!silent)renderTeamDetail();
   var path=lg==='nba'?'basketball/nba':lg==='nfl'?'football/nfl':'football/college-football';
   try{
     var j=await getJ(API+'/'+path+'/teams/'+encodeURIComponent(id)+'/schedule');
@@ -1064,7 +1067,7 @@ async function loadTeamDetail(lg,id,name){
       homeAway:done.length?'Home '+split(home)+' · Away '+split(away):'',last5:last5,upcoming:upcoming,opponentRecord:opponentRecord||'',
       averages:scoredN?'For '+(scored/scoredN).toFixed(1)+' · Against '+(allowed/scoredN).toFixed(1)+' per game':''};
   }catch(e){TEAM_DETAIL.cache[key]=null}
-  TEAM_DETAIL.loading=false;renderTeamDetail();
+  TEAM_DETAIL.loading=false;if(!silent)renderTeamDetail();else renderTodayFeature(gamesToday());
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-team-home]')){TEAM_DETAIL.name=null;TEAM_DETAIL.teamId=null;renderTeamDetail()}});
 /* ---- Spurs live game stats (ESPN game summary) ---- */
